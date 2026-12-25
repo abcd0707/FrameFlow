@@ -10,9 +10,6 @@ rust/target/
 # 本地环境
 local.properties
 
-# 预编译的原生动态库（体积较大，不随仓库分发）
-*.so
-
 # IDE / 系统文件
 .idea/
 *.iml

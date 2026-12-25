@@ -29,21 +29,23 @@
 ```
 app/                  Android 应用（Kotlin / Compose）
   src/main/kotlin/    应用代码
+  src/main/jniLibs/   预编译的原生库（FFmpeg、x265、libtranscoder_core 等）
   src/main/res/       资源与图标
 rust/                 Rust 转码内核
   src/                JNI 接口
   softcore/           转码、HLS 与封装逻辑
+  ffmpeg-libs/        Rust 链接使用的 FFmpeg / x265 动态库
 build.sh              一键构建脚本
 ```
 
 ## 原生依赖
 
-FFmpeg、x265 等第三方预编译动态库体积较大，不包含在本仓库中。构建前请准备 Android `arm64-v8a` 版本的原生库：
+仓库已包含 Android `arm64-v8a` 版本的预编译原生库：
 
-- `libavcodec.so`、`libavformat.so`、`libavutil.so`、`libswscale.so`、`libswresample.so`、`libx265.so`：同时放入 `rust/ffmpeg-libs/`（供 Rust 链接）和 `app/src/main/jniLibs/arm64-v8a/`（供 APK 打包）
-- `libc++_shared.so`、`libandroid-posix-semaphore.so`：放入 `app/src/main/jniLibs/arm64-v8a/`
+- `app/src/main/jniLibs/arm64-v8a/`：`libavcodec.so`、`libavformat.so`、`libavutil.so`、`libswscale.so`、`libswresample.so`、`libx265.so`、`libc++_shared.so`、`libandroid-posix-semaphore.so` 与 `libtranscoder_core.so`
+- `rust/ffmpeg-libs/`：与 `jniLibs` 中内容相同的 FFmpeg / x265 动态库，供 Rust 链接使用
 
-`libtranscoder_core.so` 由 `build.sh` 编译 Rust 内核后生成，无需手动准备。
+`libtranscoder_core.so` 也会由 `build.sh` 在构建时重新编译生成。
 
 ## 环境要求
 
