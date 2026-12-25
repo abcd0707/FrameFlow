@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 深咖到暖橙的底，带一点右上角灯笼光 -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="2"
+                android:endX="104"
+                android:endY="106"
+                android:startColor="#190D08"
+                android:endColor="#96461F" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M80,12m-58,0a58,58 0,1 1,116 0a58,58 0,1 1,-116 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="80"
+                android:centerY="12"
+                android:gradientRadius="58"
+                android:startColor="#66F29C59"
+                android:endColor="#00F29C59" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M22,96m-48,0a48,48 0,1 1,96 0a48,48 0,1 1,-96 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="22"
+                android:centerY="96"
+                android:gradientRadius="48"
+                android:startColor="#2EC8622E"
+                android:endColor="#00C8622E" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M54,54m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#14FFCDA0"
+        android:strokeWidth="0.9" />
+</vector>
