@@ -2,6 +2,23 @@
 
 帧流（FrameFlow）是一款在 Android 设备本地完成视频转码与 HLS 处理的工具。界面使用 Jetpack Compose 构建，转码核心使用 Rust 编写，并通过 JNI 调用 FFmpeg、x265 与 Android MediaCodec。
 
+## 界面预览
+
+截图使用浅色主题与默认 Mochi 组件主题。
+
+| 首页 | 转码进度 | 转码结果 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.webp" width="230" alt="首页"> | <img src="docs/screenshots/transcode-progress.webp" width="230" alt="转码进度"> | <img src="docs/screenshots/transcode-result.webp" width="230" alt="转码结果"> |
+
+| 设置弹层 | MP4 转 m3u8 | m3u8 转 MP4 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/settings-sheet.webp" width="230" alt="设置弹层"> | <img src="docs/screenshots/mp4-to-m3u8.webp" width="230" alt="MP4 转 m3u8 设置"> | <img src="docs/screenshots/m3u8-to-mp4.webp" width="230" alt="m3u8 转 MP4 设置"> |
+
+<details>
+<summary>展开查看转码设置页完整长截图</summary>
+<p align="center"><img src="docs/screenshots/transcode-settings-full.webp" width="280" alt="转码设置完整长截图"></p>
+</details>
+
 ## 功能
 
 - 视频转码：支持 H.264 / H.265 / AV1 / VP9 / VP8 编码，输出 MP4 / MKV / WebM
