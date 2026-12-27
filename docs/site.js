@@ -22,16 +22,21 @@
   }
   function applyTheme(theme, persist) {
     theme = theme === 'dark' ? 'dark' : 'light';
+    doc.classList.add('theme-switching');
     doc.dataset.theme = theme;
     syncThemeUI(theme);
     if (persist) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { doc.classList.remove('theme-switching'); });
+    });
+  }
+  function toggleTheme() {
+    applyTheme(doc.dataset.theme === 'dark' ? 'light' : 'dark', true);
   }
   if (doc.dataset.theme !== 'light' && doc.dataset.theme !== 'dark') doc.dataset.theme = 'light';
   syncThemeUI(doc.dataset.theme);
   if (themeToggle) {
-    themeToggle.addEventListener('click', function () {
-      applyTheme(doc.dataset.theme === 'dark' ? 'light' : 'dark', true);
-    });
+    themeToggle.addEventListener('click', toggleTheme);
   }
   if (window.matchMedia) {
     var mqDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -63,19 +68,118 @@
 
   /* ── 滚动出现 ── */
   var revealEls = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
+  var counters = Array.prototype.slice.call(document.querySelectorAll('[data-count]'));
+  function startCounter(el) {
+    if (!el || el.dataset.counted === '1' || reduceMotion.matches) return;
+    var target = parseFloat(el.dataset.count);
+    if (!isFinite(target)) return;
+    el.dataset.counted = '1';
+    var suffix = el.dataset.countSuffix || '';
+    el.textContent = '0' + suffix;
+    var duration = target >= 50 ? 1100 : 900;
+    var start = null;
+    function frame(now) {
+      if (start === null) start = now;
+      var p = Math.min(1, (now - start) / duration);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * eased) + suffix;
+      if (p < 1) requestAnimationFrame(frame);
+      else el.textContent = el.dataset.count + suffix;
+    }
+    window.setTimeout(function () { requestAnimationFrame(frame); }, 220);
+  }
+  function revealElement(el) {
+    if (!el || el.classList.contains('is-in')) return;
+    el.classList.add('is-in');
+    if (el.hasAttribute('data-count')) startCounter(el);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-count]'), startCounter);
+  }
   if (revealEls.length && 'IntersectionObserver' in window && !reduceMotion.matches) {
     doc.classList.add('reveal-ready');
+    revealEls.forEach(function (el) {
+      if (!el.parentElement) return;
+      var siblings = Array.prototype.filter.call(el.parentElement.children, function (child) { return child.hasAttribute('data-reveal'); });
+      var index = siblings.indexOf(el);
+      if (index > 0) el.style.setProperty('--reveal-delay', Math.min(index, 5) * 65 + 'ms');
+    });
     var revealIO = new IntersectionObserver(function (entries, observer) {
       entries.forEach(function (entry) {
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-in');
+          revealElement(entry.target);
           observer.unobserve(entry.target);
         }
       });
-    }, { rootMargin: '0px 0px -7% 0px', threshold: 0.08 });
+    }, { rootMargin: '0px 0px -7% 0px', threshold: 0.06 });
     revealEls.forEach(function (el) { revealIO.observe(el); });
+    if (window.__frameflowRevealFallback) {
+      clearTimeout(window.__frameflowRevealFallback);
+      window.__frameflowRevealFallback = null;
+    }
     // 首屏元素在下一帧就出现，避免等待
-    requestAnimationFrame(function () { revealEls.forEach(function (el) { if (el.getBoundingClientRect().top < window.innerHeight * 0.95) el.classList.add('is-in'); }); });
+    requestAnimationFrame(function () { revealEls.forEach(function (el) { if (el.getBoundingClientRect().top < window.innerHeight * 0.95) revealElement(el); }); });
+  } else {
+    if (window.__frameflowRevealFallback) clearTimeout(window.__frameflowRevealFallback);
+    doc.classList.remove('reveal-ready');
+  }
+
+  /* ── 导航进度、当前区块高亮与背景视差 ── */
+  var header = document.querySelector('.site-header');
+  var navProgress = document.getElementById('nav-progress');
+  var mainSections = Array.prototype.slice.call(document.querySelectorAll('main section[id]'));
+  var navAnchors = Array.prototype.slice.call(document.querySelectorAll('#nav-links a[href^="#"]:not(.mobile-download)'));
+  function updateScrollUI() {
+    var scrollTop = window.pageYOffset || doc.scrollTop || 0;
+    var maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+    var progress = Math.min(1, Math.max(0, scrollTop / maxScroll));
+    if (navProgress) navProgress.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+    if (header) header.classList.toggle('is-scrolled', scrollTop > 16);
+    if (!reduceMotion.matches) doc.style.setProperty('--scroll', String(Math.round(scrollTop)));
+    var probe = scrollTop + window.innerHeight * 0.38;
+    var currentId = '';
+    for (var i = 0; i < mainSections.length; i++) {
+      var top = mainSections[i].getBoundingClientRect().top + scrollTop;
+      if (top <= probe) currentId = mainSections[i].id;
+    }
+    navAnchors.forEach(function (a) {
+      if (a.getAttribute('href') === '#' + currentId) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  var scrollTicking = false;
+  function onScroll() {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    requestAnimationFrame(function () { scrollTicking = false; updateScrollUI(); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  updateScrollUI();
+
+  /* ── 光标光晕与卡片聚光（仅支持精确指针的设备） ── */
+  var finePointer = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+  if (finePointer && !reduceMotion.matches) {
+    if (document.querySelector('.cursor-glow')) {
+      var pointerRaf = 0, pointerX = 0, pointerY = 0;
+      document.addEventListener('pointermove', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        pointerX = e.clientX; pointerY = e.clientY;
+        if (pointerRaf) return;
+        pointerRaf = requestAnimationFrame(function () {
+          pointerRaf = 0;
+          doc.classList.add('has-pointer');
+          doc.style.setProperty('--gx', pointerX + 'px');
+          doc.style.setProperty('--gy', pointerY + 'px');
+        });
+      }, { passive: true });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.b-card, .step, .shot, .stat, .os-card'), function (card) {
+      card.addEventListener('pointermove', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        var rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+        card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+      }, { passive: true });
+    });
   }
 
   /* ── 液态玻璃：Hyalite（MIT） ── */
@@ -159,6 +263,14 @@
     if (typeof lightbox.showModal === 'function') { if (!lightbox.open) lightbox.showModal(); } else { lightbox.setAttribute('open', ''); }
     document.body.classList.add('modal-open');
     var body = lightbox.querySelector('.lightbox-body'); if (body) body.scrollTop = 0;
+    if (!reduceMotion.matches && typeof lightboxImg.animate === 'function') {
+      try {
+        lightboxImg.animate(
+          [{ transform: 'translateY(7px) scale(.985)' }, { transform: 'none' }],
+          { duration: 360, easing: 'cubic-bezier(.16, 1, .3, 1)' }
+        );
+      } catch (e) {}
+    }
   }
   function closeLightbox() {
     if (!lightbox) return;

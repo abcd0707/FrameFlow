@@ -28,7 +28,7 @@
   <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="preload" as="image" href="./assets/img/result-840.webp" imagesrcset="./assets/img/result-480.webp 480w, ./assets/img/result-840.webp 840w" imagesizes="(max-width: 900px) 62vw, 300px">
-  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./site.css?v=2">
   <script>
     (function () {
       var d = document.documentElement;
@@ -39,6 +39,13 @@
         t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       }
       d.dataset.theme = t;
+      if ('IntersectionObserver' in window && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        d.classList.add('reveal-ready');
+        window.__frameflowRevealFallback = setTimeout(function () {
+          d.classList.remove('reveal-ready');
+          d.classList.add('reveal-fallback');
+        }, 4000);
+      }
     })();
   </script>
   <script type="application/ld+json">
@@ -59,7 +66,7 @@
   }
   </script>
   <script defer src="./assets/vendor/hyalite.js"></script>
-  <script defer src="./site.js"></script>
+  <script defer src="./site.js?v=2"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -68,6 +75,7 @@
     <div class="orb orb-a"></div>
     <div class="orb orb-b"></div>
     <div class="orb orb-c"></div>
+    <div class="cursor-glow" aria-hidden="true"></div>
     <div class="grid-veil"></div>
     <div class="bg-word">FRAMEFLOW</div>
   </div>
@@ -100,8 +108,10 @@
         </a>
         <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="打开导航菜单">
           <svg class="menu-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="menu-close-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
+      <span class="nav-progress" id="nav-progress" aria-hidden="true"></span>
     </nav>
   </header>
 
@@ -131,7 +141,7 @@
           </ul>
         </div>
 
-        <div class="hero-visual" aria-label="帧流转码结果界面">
+        <div class="hero-visual" aria-label="帧流转码结果界面" data-reveal>
           <span class="hero-ring" aria-hidden="true"></span>
           <span class="hero-ring two" aria-hidden="true"></span>
           <span class="hero-halo" aria-hidden="true"></span>
@@ -166,19 +176,19 @@
     <section class="stats-section" aria-label="帧流关键数字">
       <div class="container stats-grid">
         <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
-          <span class="stat-num">5</span>
+          <span class="stat-num" data-count="5">5</span>
           <span class="stat-body"><strong>种编码格式</strong><small>H.264 / H.265 / AV1 / VP9 / VP8</small></span>
         </div>
         <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
-          <span class="stat-num">3</span>
+          <span class="stat-num" data-count="3">3</span>
           <span class="stat-body"><strong>种封装容器</strong><small>MP4 / MKV / WebM</small></span>
         </div>
         <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
-          <span class="stat-num">2</span>
+          <span class="stat-num" data-count="2">2</span>
           <span class="stat-body"><strong>套编码引擎</strong><small>硬件 MediaCodec / 软件 FFmpeg</small></span>
         </div>
         <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
-          <span class="stat-num">60</span>
+          <span class="stat-num" data-count="60">60</span>
           <span class="stat-body"><strong>条输出历史</strong><small>最近 60 条，随时打开回看</small></span>
         </div>
       </div>
@@ -273,7 +283,7 @@
             <h3>进度看得见，后台接着跑</h3>
             <p>进度、速度、剩余时间实时显示；切到别的应用，任务继续。</p>
             <div class="b-visual progress-row">
-              <span class="ring-mini" aria-hidden="true"><span>67%</span></span>
+              <span class="ring-mini" aria-hidden="true"><span data-count="67" data-count-suffix="%">67%</span></span>
               <span class="progress-stats"><span><b>00:13</b>已用</span><span><b>00:05</b>剩余</span><span><b>18 fps</b>速度</span></span>
             </div>
           </article>
@@ -497,27 +507,27 @@ segment_001.ts</code></pre>
           <h2 data-reveal>你可能想先问的几件事。</h2>
         </div>
         <div class="faq-list">
-          <details class="faq-item" open>
+          <details class="faq-item" data-reveal open>
             <summary>帧流会把我的视频上传到云端吗？</summary>
             <p>不会。视频转码、封装与 m3u8 处理都在 Android 设备本机完成，视频不上传云端。</p>
           </details>
-          <details class="faq-item">
+          <details class="faq-item" data-reveal>
             <summary>支持哪些 Android 设备？</summary>
             <p>要求 Android 10 及以上，目前仅支持 arm64-v8a 架构。安装包约 26.1 MB。</p>
           </details>
-          <details class="faq-item">
+          <details class="faq-item" data-reveal>
             <summary>转码结果保存在哪里？</summary>
             <p>成片会自动保存到“相册 / Movies / 帧流”，你也可以在设置里调整保存位置。最近 60 条结果会保留在输出历史中。</p>
           </details>
-          <details class="faq-item">
+          <details class="faq-item" data-reveal>
             <summary>什么是无损转换？</summary>
             <p>无损转换只更换封装容器或复制音视频流，不重新编码，因此速度更快、画质不变。需要改变编码格式时再选择重新编码即可。</p>
           </details>
-          <details class="faq-item">
+          <details class="faq-item" data-reveal>
             <summary>m3u8 也能处理吗？</summary>
             <p>可以。m3u8 工作台支持解析播放列表、拼接分片、AES-128 解密和直接播放；m3u8 → MP4 默认可无损快转，MP4 → m3u8 支持自定义分片时长、流复制与重新编码。</p>
           </details>
-          <details class="faq-item">
+          <details class="faq-item" data-reveal>
             <summary>Mochi 和经典主题怎么切换？</summary>
             <p>帧流默认启用 Mochi 组件主题。打开 设置 → 外观 → 组件主题，即可在“经典”和“Mochi”之间切换。</p>
           </details>
