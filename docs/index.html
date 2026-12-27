@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" id="meta-theme-color" content="#FFF7F1">
+  <title>帧流 FrameFlow · 手机，就是转码工作站</title>
+  <meta name="description" content="帧流（FrameFlow）是 Android 本机视频转码工具：5 种编码与 3 种容器、硬件 MediaCodec / 软件 FFmpeg 双引擎、无损封装、m3u8 工作台与 Mochi 液态玻璃主题。">
+  <link rel="canonical" href="https://abcd0707.github.io/FrameFlow/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="帧流 FrameFlow">
+  <meta property="og:title" content="帧流 FrameFlow · 手机，就是转码工作站">
+  <meta property="og:description" content="一部 344 MB 的视频，在手机上变成 53.1 MB。本机视频转码、无损封装与 m3u8 工作台，全程不上传云端。">
+  <meta property="og:url" content="https://abcd0707.github.io/FrameFlow/">
+  <meta property="og:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta property="og:image:alt" content="帧流封面：视频瘦身85%，344 MB 到 53.1 MB，本机完成">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="帧流 FrameFlow · 手机，就是转码工作站">
+  <meta name="twitter:description" content="视频瘦身 85%：本机转码、无损封装与 m3u8 工作台，Android 本机应用。">
+  <meta name="twitter:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="preload" as="image" href="./assets/img/result-840.webp" imagesrcset="./assets/img/result-480.webp 480w, ./assets/img/result-840.webp 840w" imagesizes="(max-width: 900px) 62vw, 300px">
+  <link rel="stylesheet" href="./site.css">
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.classList.remove('no-js');
+      var t = null;
+      try { t = localStorage.getItem('frameflow-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      d.dataset.theme = t;
+    })();
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "帧流 FrameFlow",
+    "alternateName": "FrameFlow",
+    "url": "https://abcd0707.github.io/FrameFlow/",
+    "description": "Android 本机视频转码、无损封装、m3u8 工作台与 Mochi 液态玻璃主题。",
+    "softwareVersion": "1.6",
+    "operatingSystem": "Android 10+",
+    "applicationCategory": "MultimediaApplication",
+    "downloadUrl": "https://github.com/abcd0707/FrameFlow/releases/download/v1.6/FrameFlow-1.6.apk",
+    "codeRepository": "https://github.com/abcd0707/FrameFlow",
+    "image": "https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg"
+  }
+  </script>
+  <script defer src="./assets/vendor/hyalite.js"></script>
+  <script defer src="./site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="page-bg" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+    <div class="grid-veil"></div>
+    <div class="bg-word">FRAMEFLOW</div>
+  </div>
+
+  <header class="site-header">
+    <nav class="nav glass-liquid js-liquid" data-liquid="nav" aria-label="主导航">
+      <a class="brand" href="./" aria-label="帧流 FrameFlow 首页">
+        <img src="./assets/img/icon-192.png" width="40" height="40" alt="">
+        <span class="brand-name">帧流<small>FRAMEFLOW</small></span>
+      </a>
+      <div class="nav-links" id="nav-links">
+        <a href="#features">核心能力</a>
+        <a href="#hls">m3u8 工作台</a>
+        <a href="#gallery">真实界面</a>
+        <a href="#film">宣传片</a>
+        <a href="#download">下载</a>
+        <a class="mobile-download" href="#download">获取 Android 版 <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="nav-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式">
+          <span class="tt-track" aria-hidden="true">
+            <svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+            <svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
+            <span class="tt-knob"></span>
+          </span>
+        </button>
+        <a class="btn btn-primary btn-small nav-cta" href="#download">下载 Android 版</a>
+        <a class="nav-github" href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看帧流源码">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.57-.29-5.27-1.28-5.27-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.71 5.4-5.29 5.69.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="打开导航菜单">
+          <svg class="menu-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow" data-reveal><span class="dot"></span>帧流 v1.6 · 现已发布</p>
+          <h1 data-reveal>手机，就是<br><span class="grad">转码工作站。</span></h1>
+          <p class="lead" data-reveal>把视频转码、无损封装与 m3u8 工作台，<strong>全部放回 Android 手机本机完成</strong>。</p>
+          <p class="hero-proof" data-reveal>一部 <b>344 MB</b> 的视频，变成 <b>53.1 MB</b>，省下 <b>85%</b>。不上传云端，也不用等电脑。</p>
+          <div class="hero-actions" data-reveal>
+            <a class="btn btn-primary btn-lg" href="#download">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+              下载 Android 版
+            </a>
+            <a class="btn btn-glass btn-lg glass-liquid js-liquid" data-liquid="button" href="#film">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
+              观看 2 分钟宣传片
+            </a>
+          </div>
+          <ul class="hero-tags" aria-label="产品特性快览" data-reveal>
+            <li>Android 10+</li>
+            <li>arm64-v8a</li>
+            <li>5 编码 / 3 容器</li>
+            <li>本机完成</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-label="帧流转码结果界面">
+          <span class="hero-ring" aria-hidden="true"></span>
+          <span class="hero-ring two" aria-hidden="true"></span>
+          <span class="hero-halo" aria-hidden="true"></span>
+          <div class="phone phone-hero">
+            <div class="phone-screen">
+              <img src="./assets/img/result-840.webp"
+                   srcset="./assets/img/result-480.webp 480w, ./assets/img/result-840.webp 840w"
+                   sizes="(max-width: 900px) 62vw, 300px"
+                   width="840" height="1847" fetchpriority="high" decoding="async"
+                   alt="帧流转码结果界面：344 MB 的视频转码为 53.1 MB，省下 85%">
+            </div>
+          </div>
+          <div class="float-card fc-a glass-liquid js-liquid" data-liquid="card" aria-label="示例：体积减少 85%">
+            <span class="fc-kicker">示例 · 体积变化</span>
+            <strong class="fc-big">−85%</strong>
+            <span class="fc-sub">344 MB → 53.1 MB</span>
+          </div>
+          <div class="float-card fc-b glass-liquid js-liquid" data-liquid="chip">
+            <span class="mini-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>
+            </span>
+            <span><strong>转码完成</strong><span>H.265 · 保留音频</span></span>
+          </div>
+          <div class="float-pill glass-liquid js-liquid" data-liquid="chip">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.4 7 9 4-1.6 7-4.6 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            本机处理 · 不上传云端
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-section" aria-label="帧流关键数字">
+      <div class="container stats-grid">
+        <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
+          <span class="stat-num">5</span>
+          <span class="stat-body"><strong>种编码格式</strong><small>H.264 / H.265 / AV1 / VP9 / VP8</small></span>
+        </div>
+        <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
+          <span class="stat-num">3</span>
+          <span class="stat-body"><strong>种封装容器</strong><small>MP4 / MKV / WebM</small></span>
+        </div>
+        <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
+          <span class="stat-num">2</span>
+          <span class="stat-body"><strong>套编码引擎</strong><small>硬件 MediaCodec / 软件 FFmpeg</small></span>
+        </div>
+        <div class="stat glass-liquid js-liquid" data-liquid="tile" data-reveal>
+          <span class="stat-num">60</span>
+          <span class="stat-body"><strong>条输出历史</strong><small>最近 60 条，随时打开回看</small></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section story" id="story">
+      <div class="container story-grid">
+        <div class="story-copy">
+          <p class="eyebrow" data-reveal><span class="dot"></span>01 / 一部视频的减法</p>
+          <h2 data-reveal>从 344 MB 到 53.1 MB，<br>省下的不只是流量。</h2>
+          <p class="lede" data-reveal>帧流会读取设备性能，自动推荐编码器、分辨率与线程数；你也可以手动细调码率、帧率、音频与保存位置。</p>
+          <p data-reveal>开始转码后，进度、速度和剩余时间实时刷新。切到别的应用，任务也会在后台继续；完成后的成片自动保存到相册，并进入输出历史。</p>
+        </div>
+        <div class="weight-panel glass-liquid js-liquid" data-liquid="panel" data-reveal aria-label="转码前后体积对比">
+          <div class="wp-head">
+            <span class="tag solid">MP4</span>
+            <span class="wp-file">改两个音_秒到蓝调.mp4</span>
+            <span class="wp-dot" aria-hidden="true"></span>
+          </div>
+          <div class="wp-row old">
+            <span class="wp-label">原文件</span>
+            <strong>344 MB</strong>
+            <span class="wp-bar"><i style="width:100%"></i></span>
+          </div>
+          <div class="wp-row new">
+            <span class="wp-label">转码后</span>
+            <strong>53.1 MB</strong>
+            <span class="wp-bar"><i style="width:15.4%"></i></span>
+          </div>
+          <div class="wp-badges">
+            <span class="tag solid">省 85%</span>
+            <span class="tag">H.265</span>
+            <span class="tag">保留音频</span>
+            <span class="tag">硬件编码</span>
+          </div>
+        </div>
+      </div>
+      <div class="container steps">
+        <div class="step glass-liquid js-liquid" data-liquid="card" data-reveal>
+          <span class="step-num">01</span>
+          <h3>选择视频</h3>
+          <p>从手机里挑中要处理的视频，或打开 m3u8 工作台。</p>
+        </div>
+        <div class="step glass-liquid js-liquid" data-liquid="card" data-reveal>
+          <span class="step-num">02</span>
+          <h3>推荐参数，也能自己改</h3>
+          <p>自动适配设备；编码器、码率、音频与保存位置都能按需调整。</p>
+        </div>
+        <div class="step glass-liquid js-liquid" data-liquid="card" data-reveal>
+          <span class="step-num">03</span>
+          <h3>本机转码，自动保存</h3>
+          <p>进度实时可见，完成后的成片进入相册与输出历史。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal><span class="dot"></span>02 / 核心能力</p>
+          <h2 data-reveal>转码这件小事，<br>能交给手机就别开电脑。</h2>
+          <p data-reveal>不是把网页打包进 App，而是一套跑在 Android 本机的转码内核：Rust 编写，通过 JNI 调用 FFmpeg 与 x265，硬件编码则交给 MediaCodec。</p>
+        </div>
+        <div class="bento">
+          <article class="b-card span-6 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M19 9h3M19 15h3M2 9h3M2 15h3"/></svg></span>
+            <h3>5 种编码 × 3 种容器</h3>
+            <p>H.264 / H.265 / AV1 / VP9 / VP8；输出 MP4 / MKV / WebM。想怎么转，就怎么转。</p>
+            <div class="b-visual code-groups">
+              <div class="chip-set" aria-label="支持的编码格式">
+                <span class="code-chip">H.264</span><span class="code-chip">H.265</span><span class="code-chip">AV1</span><span class="code-chip">VP9</span><span class="code-chip">VP8</span>
+              </div>
+              <div class="chip-set" aria-label="支持的封装容器">
+                <span class="code-chip strong">MP4</span><span class="code-chip strong">MKV</span><span class="code-chip strong">WebM</span>
+              </div>
+            </div>
+          </article>
+          <article class="b-card span-3 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg></span>
+            <h3>硬件 + 软件双引擎</h3>
+            <p>硬件 MediaCodec 更快更省电，软件 FFmpeg 兼容性更好；随时切换。</p>
+            <div class="b-visual engine-row"><span class="mini-pill on">MediaCodec</span><span class="mini-pill">FFmpeg</span></div>
+          </article>
+          <article class="b-card span-3 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a4 4 0 0 1 0 8H7"/><path d="m9 4-4 3 4 3M9 20l-4-3 4-3"/><path d="M17 15v5"/></svg></span>
+            <h3>无损转换</h3>
+            <p>只换封装，直接复制视频与音频流，不重新编码，画质不变。</p>
+            <div class="b-visual remux-row"><span class="mini-pill">MP4</span><span class="arrow-line" aria-hidden="true">→</span><span class="mini-pill accent">MKV</span></div>
+          </article>
+          <article class="b-card span-4 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="m12 15 4-4"/><circle cx="12" cy="15" r="1.5"/></svg></span>
+            <h3>进度看得见，后台接着跑</h3>
+            <p>进度、速度、剩余时间实时显示；切到别的应用，任务继续。</p>
+            <div class="b-visual progress-row">
+              <span class="ring-mini" aria-hidden="true"><span>67%</span></span>
+              <span class="progress-stats"><span><b>00:13</b>已用</span><span><b>00:05</b>剩余</span><span><b>18 fps</b>速度</span></span>
+            </div>
+          </article>
+          <article class="b-card span-4 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>
+            <h3>m3u8 工作台</h3>
+            <p>解析播放列表、拼接分片、AES-128 解密、直接播放；m3u8 与 MP4 双向处理。</p>
+            <div class="b-visual code-mini"><span>index.m3u8</span><span><i>#EXT-X-KEY</i> METHOD=AES-128</span><span>segment_000.ts</span></div>
+          </article>
+          <article class="b-card span-4 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.6 4.7L18 9l-4.4 1.3L12 15l-1.6-4.7L6 9l4.4-1.3L12 3Z"/><path d="m19 14 .8 2.4 2.2.8-2.2.8L19 21l-.8-3-2.2-.8 2.2-.8L19 14Z"/></svg></span>
+            <h3>Mochi 组件主题</h3>
+            <p>液态玻璃、连续圆角与弹性反馈；默认开启，也能在设置里切回经典。</p>
+            <div class="b-visual mochi-row"><span class="mochi-orb"></span><span class="mini-pill on">Mochi 默认开启</span></div>
+          </article>
+          <article class="b-card span-6 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+            <h3>参数，自己说了算</h3>
+            <p>自定义码率、分辨率、帧率、音频、编码预设与线程数；设备推荐也只是起点。</p>
+            <div class="b-visual param-list">
+              <span><i>码率</i><b>2.9 Mbps</b></span>
+              <span><i>音频</i><b>保留原音 AAC</b></span>
+              <span><i>保存位置</i><b>相册 / Movies / 帧流</b></span>
+            </div>
+          </article>
+          <article class="b-card span-6 glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <span class="b-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M12 7v5l3 2"/></svg></span>
+            <h3>输出历史，最近 60 条</h3>
+            <p>成片自动进入相册与输出历史，随时打开回看。</p>
+            <div class="b-visual history-list" aria-hidden="true">
+              <span><i class="dot ok"></i><b>改两个音_秒到蓝调_h265_1080p.mp4</b><em>53.1 MB</em></span>
+              <span><i class="dot"></i><b>video_20261215_165043_h265_1080p.mp4</b><em>4.0 MB</em></span>
+              <span><i class="dot"></i><b>index.m3u8</b><em>HLS</em></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section hls" id="hls">
+      <div class="hls-glow" aria-hidden="true"></div>
+      <div class="container hls-grid">
+        <div class="hls-copy">
+          <p class="eyebrow" data-reveal><span class="dot"></span>03 / m3u8 工作台</p>
+          <h2 data-reveal>m3u8，也能<br>在本机处理。</h2>
+          <p class="lede" data-reveal>从解析播放列表到拼接分片、AES-128 解密和直接播放，再到 m3u8 与 MP4 的双向转换，都在同一个工作台里完成。</p>
+          <ul class="check-list" data-reveal>
+            <li>浏览文件夹、解析主播放列表</li>
+            <li>拼接分片、AES-128 解密与直接播放</li>
+            <li><b>m3u8 → MP4</b>：默认无损快转，也可重新编码</li>
+            <li><b>MP4 → m3u8</b>：自定义分片时长、流复制与重新编码</li>
+          </ul>
+          <div class="hls-code glass-liquid js-liquid" data-liquid="code" data-reveal aria-label="index.m3u8 示例">
+            <div class="hc-head"><span class="hc-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>index.m3u8</span><span class="hc-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>AES-128</span></div>
+            <pre><code><span class="c-muted">#EXTM3U</span>
+<span class="c-key">#EXT-X-KEY:METHOD=AES-128</span>
+<span class="c-muted">#EXTINF:4.0,</span>
+segment_000.ts
+<span class="c-muted">#EXTINF:4.0,</span>
+segment_001.ts</code></pre>
+          </div>
+        </div>
+        <div class="hls-shots">
+          <button class="hls-shot glass-liquid js-liquid" data-liquid="card" type="button" data-reveal
+                  data-lightbox="./assets/img/mp4-to-m3u8-880.webp"
+                  data-title="MP4 → m3u8"
+                  data-desc="设置分片时长与转换方式：流复制或重新编码。"
+                  aria-label="放大查看 MP4 转 m3u8 设置截图">
+            <span class="phone"><span class="phone-screen"><img src="./assets/img/mp4-to-m3u8-480.webp" srcset="./assets/img/mp4-to-m3u8-480.webp 480w, ./assets/img/mp4-to-m3u8-880.webp 880w" sizes="(max-width: 800px) 43vw, 230px" width="880" height="2560" loading="lazy" decoding="async" alt="MP4 转 m3u8 设置界面，显示分片时长、转换方式与输出设置"></span></span>
+            <span class="hls-caption"><strong>MP4 → m3u8</strong><small>4 秒分片 · 流复制 / 重新编码</small></span>
+          </button>
+          <button class="hls-shot glass-liquid js-liquid" data-liquid="card" type="button" data-reveal
+                  data-lightbox="./assets/img/m3u8-to-mp4-948.webp"
+                  data-title="m3u8 → MP4"
+                  data-desc="默认无损快转，直接复制视频与音频流；也可选择重新编码。"
+                  aria-label="放大查看 m3u8 转 MP4 设置截图">
+            <span class="phone"><span class="phone-screen"><img src="./assets/img/m3u8-to-mp4-480.webp" srcset="./assets/img/m3u8-to-mp4-480.webp 480w, ./assets/img/m3u8-to-mp4-948.webp 948w" sizes="(max-width: 800px) 43vw, 230px" width="948" height="2560" loading="lazy" decoding="async" alt="m3u8 转 MP4 设置界面，显示无损快转、设备推荐与保存位置"></span></span>
+            <span class="hls-caption"><strong>m3u8 → MP4</strong><small>默认无损快转 · 设备推荐</small></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section gallery" id="gallery">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal><span class="dot"></span>04 / 真实界面</p>
+          <h2 data-reveal>不是概念图，<br>是每天都在用的界面。</h2>
+          <p data-reveal>浅色主题与 Mochi 组件主题下的真实截图。点击任意一张放大查看。</p>
+        </div>
+        <div class="gallery-grid">
+          <article class="shot glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <button class="shot-open" type="button" data-lightbox="./assets/img/home-840.webp" data-title="首页" data-desc="从选择视频开始，所有操作都在手机里完成。" aria-label="放大查看：首页">
+              <span class="phone shot-phone"><span class="phone-screen"><img src="./assets/img/home-480.webp" srcset="./assets/img/home-480.webp 480w, ./assets/img/home-840.webp 840w" sizes="(max-width: 640px) 40vw, (max-width: 1000px) 38vw, 250px" width="840" height="1847" loading="lazy" decoding="async" alt="帧流首页：把视频换成更合适的编码"></span></span>
+              <span class="shot-meta"><strong>首页</strong><span>选择视频，开始转码</span></span>
+            </button>
+          </article>
+          <article class="shot glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <button class="shot-open" type="button" data-lightbox="./assets/img/progress-840.webp" data-title="转码进度" data-desc="进度、速度和剩余时间实时显示；切到后台，任务继续。" aria-label="放大查看：转码进度">
+              <span class="phone shot-phone"><span class="phone-screen"><img src="./assets/img/progress-480.webp" srcset="./assets/img/progress-480.webp 480w, ./assets/img/progress-840.webp 840w" sizes="(max-width: 640px) 40vw, (max-width: 1000px) 38vw, 250px" width="840" height="1847" loading="lazy" decoding="async" alt="帧流转码进度界面：进度环 67%，已用 00:13，剩余 00:05，速度 18 fps"></span></span>
+              <span class="shot-meta"><strong>转码进度</strong><span>实时进度 · 后台继续</span></span>
+            </button>
+          </article>
+          <article class="shot glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <button class="shot-open" type="button" data-lightbox="./assets/img/result-840.webp" data-title="转码结果" data-desc="344 MB 变成 53.1 MB，省下 85%；成片自动进入相册与输出历史。" aria-label="放大查看：转码结果">
+              <span class="phone shot-phone"><span class="phone-screen"><img src="./assets/img/result-480.webp" srcset="./assets/img/result-480.webp 480w, ./assets/img/result-840.webp 840w" sizes="(max-width: 640px) 40vw, (max-width: 1000px) 38vw, 250px" width="840" height="1847" loading="lazy" decoding="async" alt="帧流转码结果界面：344 MB 变成 53.1 MB，省 85%"></span></span>
+              <span class="shot-meta"><strong>转码结果</strong><span>344 → 53.1 MB，省 85%</span></span>
+            </button>
+          </article>
+          <article class="shot glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <button class="shot-open" type="button" data-lightbox="./assets/img/settings-840.webp" data-title="设置" data-desc="外观、深色模式与组件主题：Mochi 默认开启，也能切回经典。" aria-label="放大查看：设置">
+              <span class="phone shot-phone"><span class="phone-screen"><img src="./assets/img/settings-480.webp" srcset="./assets/img/settings-480.webp 480w, ./assets/img/settings-840.webp 840w" sizes="(max-width: 640px) 40vw, (max-width: 1000px) 38vw, 250px" width="840" height="1847" loading="lazy" decoding="async" alt="帧流设置弹层：外观与组件主题选项"></span></span>
+              <span class="shot-meta"><strong>设置</strong><span>深浅主题 · Mochi / 经典</span></span>
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section film" id="film">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal><span class="dot"></span>05 / 两分钟看完</p>
+          <h2 data-reveal>看完这支片，<br>再决定要不要装。</h2>
+          <p data-reveal>从 344 MB 到 53.1 MB，从进度到 m3u8，两分钟看完帧流 v1.6 的全部更新。</p>
+        </div>
+        <div class="film-box glass-liquid js-liquid" data-liquid="panel" data-reveal>
+          <div class="video-wrap" id="video-wrap">
+            <video id="promo-video" controls preload="none" playsinline poster="./assets/img/poster-1280.webp" width="1280" height="720">
+              <source src="./assets/video/frameflow-promo-720p.mp4" type="video/mp4">
+              你的浏览器无法播放这段视频。<a href="https://github.com/abcd0707/FrameFlow">前往 GitHub 查看项目</a>。
+            </video>
+            <button class="video-play" id="play-promo" type="button" aria-label="播放帧流两分钟宣传片">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
+              播放宣传片
+            </button>
+          </div>
+          <div class="film-note"><span>帧流 v1.6 两分钟宣传片 · 中文口播 · 720p 网页预览</span><span>配乐 / 音效：AI 合成</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section download" id="download">
+      <div class="container">
+        <div class="download-panel glass-liquid js-liquid" data-liquid="panel" data-reveal>
+          <div class="download-copy">
+            <p class="eyebrow"><span class="dot"></span>06 / 下载</p>
+            <h2>把转码工作站，<br>装进口袋。</h2>
+            <p class="lede">帧流 v1.6 · Android 10 及以上 · arm64-v8a</p>
+            <div class="download-actions">
+              <a class="btn btn-primary btn-lg" href="https://wwr.lanzoui.com/b0188yf15e" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                蓝奏不限速下载
+              </a>
+              <a class="btn btn-secondary btn-lg" href="https://github.com/abcd0707/FrameFlow/releases/download/v1.6/FrameFlow-1.6.apk" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                GitHub Releases
+              </a>
+            </div>
+            <p class="download-note">蓝奏链接失效时，请使用 GitHub Releases。安装包大小约 26.1 MB。</p>
+            <details class="apk-details">
+              <summary>查看 APK 校验值</summary>
+              <code>FrameFlow-1.6.apk<br>SHA-256: 451f4d6fd4d9cb6bc32c882488b2c9dbba085f76b2f5d1f1d5385dd2e26b5c63</code>
+            </details>
+          </div>
+          <div class="lanzou-box">
+            <div class="lz-head">
+              <span class="lz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg></span>
+              <span><strong>蓝奏浏览器分享</strong><small>不限速下载 · 提取码</small></span>
+            </div>
+            <div class="lz-code-row">
+              <code id="lanzou-code">368r</code>
+              <button class="copy-btn" id="copy-code" type="button" data-copy="368r" aria-label="复制蓝奏提取码 368r">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                <span>复制提取码</span>
+              </button>
+            </div>
+            <p class="lz-note">打开<a href="https://wwr.lanzoui.com/b0188yf15e" target="_blank" rel="noopener noreferrer">蓝奏分享页</a>，输入提取码即可下载。</p>
+            <div class="lz-links">
+              <a href="https://github.com/abcd0707/FrameFlow/releases/tag/v1.6" target="_blank" rel="noopener noreferrer">版本说明 <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer">GitHub 仓库 <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section opensource" id="opensource">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal><span class="dot"></span>07 / 技术与仓库</p>
+          <h2 data-reveal>把原理，也摊开给你看。</h2>
+          <p data-reveal>帧流使用 Jetpack Compose 构建界面，转码核心用 Rust 编写，并通过 JNI 调用 FFmpeg 与 x265；硬件编码由 Android MediaCodec 完成。</p>
+        </div>
+        <div class="os-grid">
+          <article class="os-card glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <h3>技术栈</h3>
+            <div class="tech-chips" aria-label="技术栈列表">
+              <span>Android 10+</span><span>arm64-v8a</span><span>Kotlin</span><span>Jetpack Compose</span><span>Material 3</span><span>Rust</span><span>FFmpeg</span><span>x265</span><span>MediaCodec</span>
+            </div>
+            <p>硬件编码、软件编码、无损封装与 HLS 处理都在本机完成；视频不上传云端。</p>
+          </article>
+          <article class="os-card glass-liquid js-liquid" data-liquid="card" data-reveal>
+            <h3>公开仓库</h3>
+            <p>查看源码、提交 issue，或从 Releases 获取版本。</p>
+            <div class="os-links">
+              <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+              <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow/releases" target="_blank" rel="noopener noreferrer">全部版本</a>
+              <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal><span class="dot"></span>08 / 常见问题</p>
+          <h2 data-reveal>你可能想先问的几件事。</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>帧流会把我的视频上传到云端吗？</summary>
+            <p>不会。视频转码、封装与 m3u8 处理都在 Android 设备本机完成，视频不上传云端。</p>
+          </details>
+          <details class="faq-item">
+            <summary>支持哪些 Android 设备？</summary>
+            <p>要求 Android 10 及以上，目前仅支持 arm64-v8a 架构。安装包约 26.1 MB。</p>
+          </details>
+          <details class="faq-item">
+            <summary>转码结果保存在哪里？</summary>
+            <p>成片会自动保存到“相册 / Movies / 帧流”，你也可以在设置里调整保存位置。最近 60 条结果会保留在输出历史中。</p>
+          </details>
+          <details class="faq-item">
+            <summary>什么是无损转换？</summary>
+            <p>无损转换只更换封装容器或复制音视频流，不重新编码，因此速度更快、画质不变。需要改变编码格式时再选择重新编码即可。</p>
+          </details>
+          <details class="faq-item">
+            <summary>m3u8 也能处理吗？</summary>
+            <p>可以。m3u8 工作台支持解析播放列表、拼接分片、AES-128 解密和直接播放；m3u8 → MP4 默认可无损快转，MP4 → m3u8 支持自定义分片时长、流复制与重新编码。</p>
+          </details>
+          <details class="faq-item">
+            <summary>Mochi 和经典主题怎么切换？</summary>
+            <p>帧流默认启用 Mochi 组件主题。打开 设置 → 外观 → 组件主题，即可在“经典”和“Mochi”之间切换。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="./" aria-label="回到帧流首页">
+          <img src="./assets/img/icon-192.png" width="40" height="40" alt="">
+          <span class="brand-name">帧流<small>FRAMEFLOW</small></span>
+        </a>
+        <p>手机，就是转码工作站。</p>
+      </div>
+      <div class="footer-links" aria-label="页脚链接">
+        <a href="#features">核心能力</a>
+        <a href="#gallery">真实界面</a>
+        <a href="#download">下载</a>
+        <a href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/abcd0707/FrameFlow/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+      </div>
+      <div class="footer-note">
+        <p>© 2026 帧流 FrameFlow · 本页截图来自真实应用。</p>
+        <p>液态玻璃光学效果由开源的 <a href="https://github.com/VII-Cae/hyalite--liquid-glass" target="_blank" rel="noopener noreferrer">Hyalite</a>（MIT）驱动；Mochi 组件主题来自 <a href="https://github.com/feice11/mochi-compose" target="_blank" rel="noopener noreferrer">mochi-compose</a>。</p>
+        <p>宣传片配乐与音效为 AI 合成，中文口播：晓晓。</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <strong id="lightbox-title">界面预览</strong>
+        <button class="icon-btn" id="lightbox-close" type="button" aria-label="关闭预览">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="lightbox-body"><img id="lightbox-img" alt=""></div>
+      <div class="lightbox-foot">
+        <p class="lightbox-desc" id="lightbox-desc"></p>
+        <div class="lightbox-nav">
+          <span class="lightbox-count" id="lightbox-count"></span>
+          <button class="icon-btn" id="lightbox-prev" type="button" aria-label="上一张">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <button class="icon-btn" id="lightbox-next" type="button" aria-label="下一张">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
