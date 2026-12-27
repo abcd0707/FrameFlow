@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dsh.transcoder.core.Phase
+import ui.feice.mochi.navigation.MochiLargeTitleScaffold
 import com.dsh.transcoder.core.TranscodeState
 import com.dsh.transcoder.core.formatFps
 import com.dsh.transcoder.core.formatDuration
@@ -90,97 +91,154 @@ fun HomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val running = state.phase == Phase.RUNNING
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            colors.primary,
-                                            lerp(colors.primary, colors.tertiary, 0.55f),
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        // 保留页面下方的流动背景，同时让标题栏滚动边缘有一层半透明底色。
+        val scaffoldBackground = colors.background.copy(alpha = 0.82f)
+        MochiLargeTitleScaffold(
+            title = "帧流",
+            subtitle = "本机视频转码工作台",
+            actions = {
+                AppTopBarIconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "设置")
+                }
+            },
+            background = scaffoldBackground,
+        ) {
+            HomeBody(
+                state = state,
+                running = running,
+                probing = probing,
+                onPickVideo = onPickVideo,
+                onOpenHlsWorkbench = onOpenHlsWorkbench,
+                onOpenLossless = onOpenLossless,
+                onOpenHistory = onOpenHistory,
+                onOpenProgress = onOpenProgress,
+                resumeVideoName = resumeVideoName,
+                onResumeConfigure = onResumeConfigure,
+            )
+        }
+    } else {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                colors.primary,
+                                                lerp(colors.primary, colors.tertiary, 0.55f),
+                                            ),
                                         ),
                                     ),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.SwapHoriz,
-                                contentDescription = null,
-                                tint = colors.onPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.size(10.dp))
+                            Text("帧流", style = MaterialTheme.typography.titleLarge)
                         }
-                        Spacer(Modifier.size(10.dp))
-                        Text("帧流", style = MaterialTheme.typography.titleLarge)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "设置")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            Spacer(Modifier.height(4.dp))
-            Appear(0) {
-                HeroCard(state = state, running = running, probing = probing, onPickVideo = onPickVideo)
-            }
-            Spacer(Modifier.height(14.dp))
-            Appear(60) {
-                HlsEntryCard(
-                    enabled = !running && !probing,
-                    onClick = onOpenHlsWorkbench,
+                    },
+                    actions = {
+                        AppIconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "设置")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                )
+            },
+        ) { padding ->
+            Column(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+            ) {
+                HomeBody(
+                    state = state,
+                    running = running,
+                    probing = probing,
+                    onPickVideo = onPickVideo,
+                    onOpenHlsWorkbench = onOpenHlsWorkbench,
+                    onOpenLossless = onOpenLossless,
+                    onOpenHistory = onOpenHistory,
+                    onOpenProgress = onOpenProgress,
+                    resumeVideoName = resumeVideoName,
+                    onResumeConfigure = onResumeConfigure,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Appear(85) {
-                ToolEntryCard(
-                    icon = Icons.Rounded.SwapHoriz,
-                    title = "无损转换格式",
-                    subtitle = "MP4 / MKV / WebM 只换封装，不重新编码",
-                    enabled = !running && !probing,
-                    onClick = onOpenLossless,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Appear(105) {
-                ToolEntryCard(
-                    icon = Icons.Outlined.History,
-                    title = "输出历史",
-                    subtitle = "查看最近转码、无损转换和 m3u8 导出",
-                    onClick = onOpenHistory,
-                )
-            }
-            if (!running && resumeVideoName != null) {
-                Spacer(Modifier.height(12.dp))
-                Appear(110) {
-                    ResumeCard(name = resumeVideoName, onClick = onResumeConfigure)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Appear(150) { FeatureCard() }
-            if (running) {
-                Spacer(Modifier.height(16.dp))
-                Appear(190) { ActiveJobBanner(state = state, onClick = onOpenProgress) }
-            }
-            Spacer(Modifier.height(28.dp))
         }
+    }
+}
+
+@Composable
+private fun HomeBody(
+    state: TranscodeState,
+    running: Boolean,
+    probing: Boolean,
+    onPickVideo: () -> Unit,
+    onOpenHlsWorkbench: () -> Unit,
+    onOpenLossless: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenProgress: () -> Unit,
+    resumeVideoName: String?,
+    onResumeConfigure: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(4.dp))
+        Appear(0) {
+            HeroCard(state = state, running = running, probing = probing, onPickVideo = onPickVideo)
+        }
+        Spacer(Modifier.height(14.dp))
+        Appear(60) {
+            HlsEntryCard(
+                enabled = !running && !probing,
+                onClick = onOpenHlsWorkbench,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Appear(85) {
+            ToolEntryCard(
+                icon = Icons.Rounded.SwapHoriz,
+                title = "无损转换格式",
+                subtitle = "MP4 / MKV / WebM 只换封装，不重新编码",
+                enabled = !running && !probing,
+                onClick = onOpenLossless,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Appear(105) {
+            ToolEntryCard(
+                icon = Icons.Outlined.History,
+                title = "输出历史",
+                subtitle = "查看最近转码、无损转换和 m3u8 导出",
+                onClick = onOpenHistory,
+            )
+        }
+        if (!running && resumeVideoName != null) {
+            Spacer(Modifier.height(12.dp))
+            Appear(110) {
+                ResumeCard(name = resumeVideoName, onClick = onResumeConfigure)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Appear(150) { FeatureCard() }
+        if (running) {
+            Spacer(Modifier.height(16.dp))
+            Appear(190) { ActiveJobBanner(state = state, onClick = onOpenProgress) }
+        }
+        Spacer(Modifier.height(28.dp))
     }
 }
 

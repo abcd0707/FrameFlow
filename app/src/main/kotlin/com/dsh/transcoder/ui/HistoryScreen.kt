@@ -58,6 +58,11 @@ import androidx.compose.ui.unit.dp
 import com.dsh.transcoder.core.HistoryStore
 import com.dsh.transcoder.core.OutputRecord
 import com.dsh.transcoder.core.formatBytes
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,99 +94,156 @@ fun HistoryScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("输出历史", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        MochiLazyCompactTitleScaffold(
+            title = "输出历史",
+            navigationIcon = { AppBackButton(onBack) },
+            actions = {
+                if (records.isNotEmpty()) {
+                    AppTopBarIconButton(onClick = { confirmClear = true }) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = "清空历史")
                     }
-                },
-                actions = {
-                    if (records.isNotEmpty()) {
-                        IconButton(onClick = { confirmClear = true }) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "清空历史")
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-    ) { padding ->
-        if (records.isEmpty()) {
-            Column(
-                Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(84.dp)
-                        .background(colors.secondaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.History,
-                        contentDescription = null,
-                        tint = colors.onSecondaryContainer,
-                        modifier = Modifier.size(40.dp),
-                    )
                 }
-                Spacer(Modifier.size(16.dp))
-                Text(
-                    "还没有输出记录",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onSurface,
-                )
-                Spacer(Modifier.size(6.dp))
-                Text(
-                    "完成一次转码、无损转换或 m3u8 导出后，会显示在这里",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn(
-                Modifier.padding(padding).fillMaxSize().padding(horizontal = 20.dp),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            },
+            background = colors.background.copy(alpha = 0.82f),
+            contentSpacing = 10.dp,
+        ) {
+            if (records.isEmpty()) {
+                item {
+                    Box(
+                        Modifier.fillParentMaxSize().padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HistoryEmptyContent()
+                    }
+                }
+            } else {
                 items(records, key = { it.id }) { record ->
                     HistoryCard(record = record, onClick = { openRecord(record) })
+                }
+            }
+        }
+    } else {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                FlowTopBar(
+                    title = "输出历史",
+                    onBack = onBack,
+                    actions = {
+                        if (records.isNotEmpty()) {
+                            AppTopBarIconButton(onClick = { confirmClear = true }) {
+                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "清空历史")
+                            }
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            if (records.isEmpty()) {
+                Box(
+                    Modifier
+                        .padding(padding)
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HistoryEmptyContent()
+                }
+            } else {
+                LazyColumn(
+                    Modifier.padding(padding).fillMaxSize().padding(horizontal = 20.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(records, key = { it.id }) { record ->
+                        HistoryCard(record = record, onClick = { openRecord(record) })
+                    }
                 }
             }
         }
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            shape = RoundedCornerShape(28.dp),
-            title = { Text("清空输出历史？") },
-            text = { Text("只会清空历史记录，已经保存的视频和 m3u8 文件不会被删除。") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        HistoryStore.clear(context)
-                        records = emptyList()
-                        confirmClear = false
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError,
+        if (LocalUiStyle.current == UiStyle.MOCHI) {
+            MochiDialog(
+                visible = confirmClear,
+                onDismissRequest = { confirmClear = false },
+                title = "清空输出历史？",
+                message = "只会清空历史记录，已经保存的视频和 m3u8 文件不会被删除。",
+                actions = persistentListOf(
+                    MochiDialogAction(
+                        label = "取消",
+                        role = MochiDialogActionRole.Cancel,
+                        onClick = { confirmClear = false },
                     ),
-                ) { Text("清空") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
-            },
+                    MochiDialogAction(
+                        label = "清空",
+                        role = MochiDialogActionRole.Destructive,
+                        onClick = {
+                            HistoryStore.clear(context)
+                            records = emptyList()
+                        },
+                    ),
+                ),
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                shape = RoundedCornerShape(28.dp),
+                title = { Text("清空输出历史？") },
+                text = { Text("只会清空历史记录，已经保存的视频和 m3u8 文件不会被删除。") },
+                confirmButton = {
+                    AppButton(
+                        onClick = {
+                            HistoryStore.clear(context)
+                            records = emptyList()
+                            confirmClear = false
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.error,
+                            contentColor = colors.onError,
+                        ),
+                    ) { Text("清空") }
+                },
+                dismissButton = {
+                    AppTextButton(onClick = { confirmClear = false }) { Text("取消") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryEmptyContent() {
+    val colors = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(84.dp)
+                .background(colors.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.History,
+                contentDescription = null,
+                tint = colors.onSecondaryContainer,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Spacer(Modifier.size(16.dp))
+        Text(
+            "还没有输出记录",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(
+            "完成一次转码、无损转换或 m3u8 导出后，会显示在这里",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }

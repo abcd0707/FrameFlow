@@ -15,6 +15,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -69,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -90,7 +92,29 @@ import com.dsh.transcoder.core.Phase
 import com.dsh.transcoder.core.TranscodeCenter
 import com.dsh.transcoder.service.TranscodeService
 import com.dsh.transcoder.ui.theme.TranscodeTheme
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurTransitions
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSheetDetent
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetContent
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 import kotlinx.coroutines.launch
+
+private val AppPageBlurTransition = MochiBlurTransitions.Subtle.copy(
+    blur = 6.dp,
+    scale = 0.985f,
+    exitScale = 0.985f,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,15 +128,39 @@ fun TranscodeApp() {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    TranscodeTheme(darkTheme = darkTheme) {
+    TranscodeTheme(darkTheme = darkTheme, mochiStyle = AppModel.uiStyle == UiStyle.MOCHI) {
         ProvideFlowClock {
+        val useMochiTheme = AppModel.uiStyle == UiStyle.MOCHI
+        val pageBackdrop = if (useMochiTheme) rememberMochiBackdrop(MaterialTheme.colorScheme.background) else null
+        CompositionLocalProvider(LocalMochiBackdrop provides pageBackdrop) {
         val state by TranscodeCenter.state.collectAsState()
         val snackbarHostState = remember { SnackbarHostState() }
+        val mochiToastState = rememberMochiToastState()
         val scope = rememberCoroutineScope()
         var pendingJob by remember { mutableStateOf<JobRequest?>(null) }
         var showSettings by remember { mutableStateOf(false) }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        // 设置面板只停留在玻璃档（半屏）；内容在面板内滚动，避免拉到全屏后被 MochiSheet 切成不透明底。
+        val settingsSheetState = rememberMochiSheetState(
+            detents = listOf(MochiSheetDetent.Medium),
+            initial = MochiSheetDetent.Medium,
+        )
         LaunchedEffect(Unit) { AppModel.initializeDevice(context) }
+        LaunchedEffect(showSettings, useMochiTheme) {
+            if (useMochiTheme) {
+                if (showSettings) settingsSheetState.show() else settingsSheetState.hide()
+            } else {
+                settingsSheetState.hide()
+            }
+        }
+
+        suspend fun showMessage(text: String) {
+            if (AppModel.uiStyle == UiStyle.MOCHI) {
+                mochiToastState.show(text)
+            } else {
+                snackbarHostState.showSnackbar(text)
+            }
+        }
 
         fun launchJob(request: JobRequest) {
             if (TranscodeCenter.state.value.phase == Phase.RUNNING) return
@@ -122,7 +170,7 @@ fun TranscodeApp() {
             if (started) {
                 AppModel.screen = Screen.PROGRESS
             } else {
-                scope.launch { snackbarHostState.showSnackbar("无法启动转码服务") }
+                scope.launch { showMessage("无法启动转码服务") }
             }
         }
 
@@ -133,7 +181,7 @@ fun TranscodeApp() {
                 scope.launch {
                     val error = AppModel.pickVideo(context, uri)
                     if (error != null) {
-                        snackbarHostState.showSnackbar(error)
+                        showMessage(error)
                     }
                 }
             }
@@ -146,7 +194,7 @@ fun TranscodeApp() {
                 scope.launch {
                     val error = AppModel.pickHlsFolder(context, uri)
                     if (error != null) {
-                        snackbarHostState.showSnackbar(error)
+                        showMessage(error)
                     }
                 }
             }
@@ -159,7 +207,7 @@ fun TranscodeApp() {
                 scope.launch {
                     val error = AppModel.pickMp4ForHls(context, uri)
                     if (error != null) {
-                        snackbarHostState.showSnackbar(error)
+                        showMessage(error)
                     }
                 }
             }
@@ -172,7 +220,7 @@ fun TranscodeApp() {
                 scope.launch {
                     val error = AppModel.pickLosslessVideo(context, uri)
                     if (error != null) {
-                        snackbarHostState.showSnackbar(error)
+                        showMessage(error)
                     }
                 }
             }
@@ -187,7 +235,7 @@ fun TranscodeApp() {
 
         fun startWithPermission(request: JobRequest?) {
             if (request == null) {
-                scope.launch { snackbarHostState.showSnackbar("当前设置无法生成任务") }
+                scope.launch { showMessage("当前设置无法生成任务") }
                 return
             }
             if (TranscodeCenter.state.value.phase == Phase.RUNNING) return
@@ -224,7 +272,7 @@ fun TranscodeApp() {
                             else -> Screen.CONFIGURE
                         }
                     }
-                    snackbarHostState.showSnackbar(if (wasHls) "已取消转换" else "已取消转码")
+                    showMessage(if (wasHls) "已取消转换" else "已取消转码")
                     TranscodeCenter.reset()
                 }
                 Phase.SUCCESS, Phase.FAILED -> {
@@ -274,38 +322,17 @@ fun TranscodeApp() {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
+                .then(
+                    if (pageBackdrop != null) {
+                        Modifier.mochiBackdropSource(pageBackdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             FlowingBackdrop(Modifier.matchParentSize())
-            AnimatedContent(
-                targetState = AppModel.screen,
-                transitionSpec = {
-                    when {
-                        targetState == Screen.CONFIGURE && initialState == Screen.HOME ->
-                            (slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { it / 4 } +
-                                fadeIn(tween(380))) togetherWith
-                                (slideOutHorizontally(tween(300)) { -it / 8 } + fadeOut(tween(220)))
-
-                        targetState == Screen.HOME && initialState == Screen.CONFIGURE ->
-                            (slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { -it / 4 } +
-                                fadeIn(tween(380))) togetherWith
-                                (slideOutHorizontally(tween(300)) { it / 8 } + fadeOut(tween(220)))
-
-                        targetState == Screen.PROGRESS ->
-                            (slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it / 12 } +
-                                fadeIn(tween(420))) togetherWith
-                                (fadeOut(tween(220)) + scaleOut(targetScale = 0.98f, animationSpec = tween(220)))
-
-                        targetState == Screen.PLAYER ->
-                            fadeIn(tween(280)) togetherWith fadeOut(tween(200))
-
-                        else ->
-                            (fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 12 }) togetherWith
-                                (fadeOut(tween(220)) + scaleOut(targetScale = 0.98f, animationSpec = tween(220)))
-                    }
-                },
-                label = "screens",
-            ) { screen ->
+            val renderScreen: @Composable (Screen) -> Unit = { screen ->
                 when (screen) {
                     Screen.HOME -> HomeScreen(
                         state = state,
@@ -375,7 +402,7 @@ fun TranscodeApp() {
                                 onDeviceRecommend = {
                                     if (!AppModel.applyDeviceRecommendation()) {
                                         scope.launch {
-                                            snackbarHostState.showSnackbar("正在检测设备，请稍候再试")
+                                            showMessage("正在检测设备，请稍候再试")
                                         }
                                     }
                                 },
@@ -487,7 +514,7 @@ fun TranscodeApp() {
                                 }
                                 runCatching { context.startActivity(intent) }.onFailure {
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("没有可以播放这个视频的应用")
+                                        showMessage("没有可以播放这个视频的应用")
                                     }
                                 }
                                 }
@@ -513,51 +540,98 @@ fun TranscodeApp() {
                     )
                 }
             }
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-            )
+            if (useMochiTheme) {
+                MochiBlurCrossfade(
+                    targetState = AppModel.screen,
+                    modifier = Modifier.fillMaxSize(),
+                    transition = AppPageBlurTransition,
+                    contentAlignment = Alignment.Center,
+                ) { screen ->
+                    renderScreen(screen)
+                }
+            } else {
+                AnimatedContent(
+                    targetState = AppModel.screen,
+                    transitionSpec = {
+                        (fadeIn(tween(240)) + scaleIn(initialScale = 0.985f, animationSpec = tween(240))) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.985f, animationSpec = tween(180)))
+                    },
+                    label = "screens",
+                ) { screen ->
+                    renderScreen(screen)
+                }
+            }
+            if (useMochiTheme) {
+                MochiToastHost(state = mochiToastState)
+            } else {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                )
+            }
         }
 
-        if (showSettings) {
+        val settingsSheetBody: @Composable () -> Unit = {
+            SettingsSheetContent(
+                themeMode = AppModel.themeMode,
+                onTheme = { mode ->
+                    AppModel.themeMode = mode
+                    prefs.edit().putString("theme_mode", mode.name).apply()
+                },
+                uiStyle = AppModel.uiStyle,
+                onUiStyle = { style ->
+                    AppModel.uiStyle = style
+                    prefs.edit().putString("ui_style", style.name).apply()
+                },
+                deviceProfile = AppModel.deviceProfile,
+                deviceSettings = AppModel.deviceSettings,
+                deviceRefreshing = AppModel.deviceRefreshing,
+                hasCurrentVideo = AppModel.video != null,
+                canApplyDevice = AppModel.video != null && state.phase != Phase.RUNNING,
+                onDeviceSettings = { next ->
+                    AppModel.updateDeviceSettings(context, next)
+                },
+                onRefreshDevice = {
+                    scope.launch { AppModel.refreshDeviceProfile(context) }
+                },
+                onApplyDevice = {
+                    if (AppModel.applyDeviceRecommendation()) {
+                        showSettings = false
+                        AppModel.screen = Screen.CONFIGURE
+                    } else {
+                        scope.launch {
+                            showMessage("正在检测设备，请稍候再试")
+                        }
+                    }
+                },
+            )
+        }
+        if (showSettings && useMochiTheme) {
+            MochiSheet(
+                state = settingsSheetState,
+                onDismiss = {
+                    if (AppModel.uiStyle == UiStyle.MOCHI) showSettings = false
+                },
+            ) {
+                MochiSheetHeader(title = "设置")
+                MochiSheetContent {
+                    settingsSheetBody()
+                }
+            }
+        } else if (showSettings) {
             ModalBottomSheet(
                 onDismissRequest = { showSettings = false },
                 sheetState = sheetState,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 dragHandle = { BottomSheetDefaults.DragHandle() },
             ) {
-                SettingsSheetContent(
-                    themeMode = AppModel.themeMode,
-                    onTheme = { mode ->
-                        AppModel.themeMode = mode
-                        prefs.edit().putString("theme_mode", mode.name).apply()
-                    },
-                    deviceProfile = AppModel.deviceProfile,
-                    deviceSettings = AppModel.deviceSettings,
-                    deviceRefreshing = AppModel.deviceRefreshing,
-                    hasCurrentVideo = AppModel.video != null,
-                    canApplyDevice = AppModel.video != null && state.phase != Phase.RUNNING,
-                    onDeviceSettings = { next ->
-                        AppModel.updateDeviceSettings(context, next)
-                    },
-                    onRefreshDevice = {
-                        scope.launch { AppModel.refreshDeviceProfile(context) }
-                    },
-                    onApplyDevice = {
-                        if (AppModel.applyDeviceRecommendation()) {
-                            showSettings = false
-                            AppModel.screen = Screen.CONFIGURE
-                        } else {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("正在检测设备，请稍候再试")
-                            }
-                        }
-                    },
-                )
+                settingsSheetBody()
             }
+        }
+
         }
         }
     }
@@ -621,7 +695,7 @@ private fun DeviceSettingsSection(
             }
         }
         Spacer(Modifier.size(10.dp))
-        OutlinedButton(
+        AppOutlinedButton(
             onClick = onRefresh,
             enabled = !refreshing,
             modifier = Modifier.fillMaxWidth(),
@@ -652,7 +726,7 @@ private fun DeviceSettingsSection(
                     color = colors.onSurfaceVariant,
                 )
             }
-            Switch(
+            AppSwitch(
                 checked = settings.autoAdapt,
                 onCheckedChange = { onSettings(settings.copy(autoAdapt = it)) },
             )
@@ -682,7 +756,7 @@ private fun DeviceSettingsSection(
             Spacer(Modifier.size(2.dp))
             val currentThreads = settings.manualThreads.coerceIn(1, maxThreads)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
+                AppIconButton(
                     onClick = {
                         onSettings(
                             settings.copy(
@@ -699,7 +773,7 @@ private fun DeviceSettingsSection(
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.onSurface,
                 )
-                IconButton(
+                AppIconButton(
                     onClick = {
                         onSettings(
                             settings.copy(
@@ -756,6 +830,8 @@ private fun DeviceSettingsSection(
 private fun SettingsSheetContent(
     themeMode: ThemeMode,
     onTheme: (ThemeMode) -> Unit,
+    uiStyle: UiStyle,
+    onUiStyle: (UiStyle) -> Unit,
     deviceProfile: DeviceProfile?,
     deviceSettings: DeviceSettings,
     deviceRefreshing: Boolean,
@@ -766,91 +842,119 @@ private fun SettingsSheetContent(
     onApplyDevice: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .flowingBackground(
-                shape = RectangleShape,
-                baseColor = colors.surfaceContainerLow,
-                intensity = 0.35f,
-                phaseOffset = 0.23f,
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 32.dp),
-    ) {
-        Text("外观", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
-        Spacer(Modifier.size(6.dp))
-        Text(
-            "选择应用主题",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.size(14.dp))
-        ThemeMode.entries.forEach { mode ->
-            val label = when (mode) {
-                ThemeMode.SYSTEM -> "跟随系统"
-                ThemeMode.LIGHT -> "浅色"
-                ThemeMode.DARK -> "深色"
-            }
-            val icon = when (mode) {
-                ThemeMode.SYSTEM -> Icons.Rounded.Contrast
-                ThemeMode.LIGHT -> Icons.Rounded.LightMode
-                ThemeMode.DARK -> Icons.Rounded.DarkMode
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onTheme(mode) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (themeMode == mode) colors.primaryContainer else colors.surfaceContainerHigh,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = if (themeMode == mode) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                RadioButton(
-                    selected = themeMode == mode,
-                    onClick = { onTheme(mode) },
-                )
-            }
-        }
-        HorizontalDivider(
-            Modifier.padding(vertical = 16.dp),
-            color = colors.outlineVariant.copy(alpha = 0.45f),
-        )
-        DeviceSettingsSection(
-            profile = deviceProfile,
-            settings = deviceSettings,
-            refreshing = deviceRefreshing,
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        SettingsBody(
+            themeMode = themeMode,
+            onTheme = onTheme,
+            uiStyle = uiStyle,
+            onUiStyle = onUiStyle,
+            deviceProfile = deviceProfile,
+            deviceSettings = deviceSettings,
+            deviceRefreshing = deviceRefreshing,
             hasCurrentVideo = hasCurrentVideo,
-            canApply = canApplyDevice,
-            onSettings = onDeviceSettings,
-            onRefresh = onRefreshDevice,
-            onApply = onApplyDevice,
+            canApplyDevice = canApplyDevice,
+            onDeviceSettings = onDeviceSettings,
+            onRefreshDevice = onRefreshDevice,
+            onApplyDevice = onApplyDevice,
         )
-        HorizontalDivider(
-            Modifier.padding(vertical = 16.dp),
-            color = colors.outlineVariant.copy(alpha = 0.45f),
-        )
+    } else {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .flowingBackground(
+                    shape = RectangleShape,
+                    baseColor = colors.surfaceContainerLow,
+                    intensity = 0.35f,
+                    phaseOffset = 0.23f,
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            SettingsBody(
+                themeMode = themeMode,
+                onTheme = onTheme,
+                uiStyle = uiStyle,
+                onUiStyle = onUiStyle,
+                deviceProfile = deviceProfile,
+                deviceSettings = deviceSettings,
+                deviceRefreshing = deviceRefreshing,
+                hasCurrentVideo = hasCurrentVideo,
+                canApplyDevice = canApplyDevice,
+                onDeviceSettings = onDeviceSettings,
+                onRefreshDevice = onRefreshDevice,
+                onApplyDevice = onApplyDevice,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsBody(
+    themeMode: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+    uiStyle: UiStyle,
+    onUiStyle: (UiStyle) -> Unit,
+    deviceProfile: DeviceProfile?,
+    deviceSettings: DeviceSettings,
+    deviceRefreshing: Boolean,
+    hasCurrentVideo: Boolean,
+    canApplyDevice: Boolean,
+    onDeviceSettings: (DeviceSettings) -> Unit,
+    onRefreshDevice: () -> Unit,
+    onApplyDevice: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        val mochi = LocalUiStyle.current == UiStyle.MOCHI
+        if (mochi) {
+            MochiAppearanceSettings(
+                themeMode = themeMode,
+                onTheme = onTheme,
+                uiStyle = uiStyle,
+                onUiStyle = onUiStyle,
+            )
+        } else {
+            ClassicAppearanceSettings(
+                themeMode = themeMode,
+                onTheme = onTheme,
+                uiStyle = uiStyle,
+                onUiStyle = onUiStyle,
+            )
+        }
+        if (mochi) {
+            Spacer(Modifier.size(18.dp))
+            MochiDeviceSettingsSection(
+                profile = deviceProfile,
+                settings = deviceSettings,
+                refreshing = deviceRefreshing,
+                hasCurrentVideo = hasCurrentVideo,
+                canApply = canApplyDevice,
+                onSettings = onDeviceSettings,
+                onRefresh = onRefreshDevice,
+                onApply = onApplyDevice,
+            )
+            Spacer(Modifier.size(24.dp))
+        } else {
+            HorizontalDivider(
+                Modifier.padding(vertical = 16.dp),
+                color = colors.outlineVariant.copy(alpha = 0.45f),
+            )
+            DeviceSettingsSection(
+                profile = deviceProfile,
+                settings = deviceSettings,
+                refreshing = deviceRefreshing,
+                hasCurrentVideo = hasCurrentVideo,
+                canApply = canApplyDevice,
+                onSettings = onDeviceSettings,
+                onRefresh = onRefreshDevice,
+                onApply = onApplyDevice,
+            )
+            HorizontalDivider(
+                Modifier.padding(vertical = 16.dp),
+                color = colors.outlineVariant.copy(alpha = 0.45f),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -875,9 +979,329 @@ private fun SettingsSheetContent(
                     color = colors.onSurface,
                 )
                 Text(
-                    "版本 1.0 · 全部在本机完成",
+                    "版本 1.6 · 全部在本机完成",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MochiDeviceSettingsSection(
+    profile: DeviceProfile?,
+    settings: DeviceSettings,
+    refreshing: Boolean,
+    hasCurrentVideo: Boolean,
+    canApply: Boolean,
+    onSettings: (DeviceSettings) -> Unit,
+    onRefresh: () -> Unit,
+    onApply: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val maxThreads = settings.maxThreads(profile)
+    val currentThreads = settings.manualThreads.coerceIn(1, maxThreads)
+    val cap = profile?.resolutionCapShortSide ?: 0
+    val resolutionNote = when (settings.resolutionPolicy) {
+        DeviceResolutionPolicy.AUTO -> when {
+            !settings.autoAdapt -> "自动：关闭自动适配时不限制分辨率"
+            cap > 0 -> "自动：跟随设备档位，上限 ${cap}p"
+            else -> "自动：当前设备不限制分辨率"
+        }
+        DeviceResolutionPolicy.ORIGINAL -> "原画：不设置分辨率上限"
+        else -> "固定上限：新视频最高 ${settings.resolutionPolicy.label}"
+    }
+    Column(Modifier.fillMaxWidth()) {
+        MochiListSection(
+            header = "设备与性能",
+            footer = profile?.let { "${it.codecAdvice}\n${it.hardwareAdvice}" }
+                ?: "自动检测手机 CPU、内存和编码器能力，给当前设备更稳的转码参数。",
+        ) {
+            MochiListRow(
+                title = "设备能力",
+                subtitle = profile?.summary ?: "正在检测设备…",
+                loading = refreshing,
+            )
+            MochiListRow(
+                title = "重新检测设备",
+                subtitle = if (refreshing) "正在读取设备信息" else "重新读取 CPU、内存和编码器能力",
+                chevron = true,
+                enabled = !refreshing,
+                loading = refreshing,
+                onClick = if (refreshing) null else onRefresh,
+            )
+            MochiListRow(
+                title = "自动适配设备",
+                subtitle = "新视频默认采用推荐编码、硬件策略和码率",
+                trailing = {
+                    AppSwitch(
+                        checked = settings.autoAdapt,
+                        onCheckedChange = { onSettings(settings.copy(autoAdapt = it)) },
+                    )
+                },
+            )
+        }
+        if (hasCurrentVideo) {
+            Spacer(Modifier.size(10.dp))
+            GradientButton(
+                onClick = onApply,
+                enabled = canApply,
+                modifier = Modifier.fillMaxWidth(),
+                height = 48.dp,
+            ) {
+                Text("应用推荐到当前视频", style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        Spacer(Modifier.size(18.dp))
+        MochiListSection(header = "编码线程") {
+            MochiListRow(
+                title = "编码线程数",
+                subtitle = "用于 FFmpeg 软件编码；硬件编码由系统调度。",
+                value = when (settings.threadMode) {
+                    DeviceThreadMode.AUTO -> "自动（${profile?.recommendedThreads ?: "—"}）"
+                    DeviceThreadMode.MANUAL -> "$currentThreads 线程"
+                },
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                MochiSegmentedControl(
+                    selectedIndex = if (settings.threadMode == DeviceThreadMode.AUTO) 0 else 1,
+                    onSelect = {
+                        onSettings(
+                            settings.copy(
+                                threadMode = if (it == 0) {
+                                    DeviceThreadMode.AUTO
+                                } else {
+                                    DeviceThreadMode.MANUAL
+                                },
+                            ),
+                        )
+                    },
+                    items = persistentListOf("自动", "手动"),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (settings.threadMode == DeviceThreadMode.MANUAL) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIconButton(
+                        onClick = {
+                            onSettings(
+                                settings.copy(
+                                    manualThreads = (currentThreads - 1).coerceAtLeast(1),
+                                ),
+                            )
+                        },
+                        enabled = currentThreads > 1,
+                        glass = false,
+                    ) {
+                        Icon(Icons.Rounded.Remove, contentDescription = "减少线程")
+                    }
+                    Text(
+                        "$currentThreads 线程",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.onSurface,
+                    )
+                    AppIconButton(
+                        onClick = {
+                            onSettings(
+                                settings.copy(
+                                    manualThreads = (currentThreads + 1).coerceAtMost(maxThreads),
+                                ),
+                            )
+                        },
+                        enabled = currentThreads < maxThreads,
+                        glass = false,
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "增加线程")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "最多 $maxThreads 线程",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.size(18.dp))
+        MochiListSection(header = "分辨率上限", footer = resolutionNote) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DeviceResolutionPolicy.entries.forEach { policy ->
+                        ChoiceChip(
+                            label = policy.label,
+                            selected = settings.resolutionPolicy == policy,
+                            onClick = {
+                                onSettings(settings.copy(resolutionPolicy = policy))
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicAppearanceSettings(
+    themeMode: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+    uiStyle: UiStyle,
+    onUiStyle: (UiStyle) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Text("外观", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
+    Spacer(Modifier.size(6.dp))
+    Text(
+        "选择应用主题",
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+    )
+    Spacer(Modifier.size(14.dp))
+    ThemeMode.entries.forEach { mode ->
+        val label = when (mode) {
+            ThemeMode.SYSTEM -> "跟随系统"
+            ThemeMode.LIGHT -> "浅色"
+            ThemeMode.DARK -> "深色"
+        }
+        val icon = when (mode) {
+            ThemeMode.SYSTEM -> Icons.Rounded.Contrast
+            ThemeMode.LIGHT -> Icons.Rounded.LightMode
+            ThemeMode.DARK -> Icons.Rounded.DarkMode
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onTheme(mode) }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (themeMode == mode) colors.primaryContainer else colors.surfaceContainerHigh,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (themeMode == mode) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            AppRadioButton(
+                selected = themeMode == mode,
+                onClick = { onTheme(mode) },
+            )
+        }
+    }
+    Spacer(Modifier.size(18.dp))
+    Text("组件主题", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+    Spacer(Modifier.size(4.dp))
+    Text(
+        "Mochi 使用连续圆角、弹性反馈与 AGSL 液态玻璃，主题色保持不变。",
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+    )
+    Spacer(Modifier.size(10.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ChoiceChip(
+            label = "经典",
+            selected = uiStyle == UiStyle.CLASSIC,
+            onClick = { onUiStyle(UiStyle.CLASSIC) },
+            modifier = Modifier.weight(1f),
+        )
+        ChoiceChip(
+            label = "Mochi",
+            selected = uiStyle == UiStyle.MOCHI,
+            onClick = { onUiStyle(UiStyle.MOCHI) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun MochiAppearanceSettings(
+    themeMode: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+    uiStyle: UiStyle,
+    onUiStyle: (UiStyle) -> Unit,
+) {
+    val themeLabel = when (themeMode) {
+        ThemeMode.SYSTEM -> "跟随系统"
+        ThemeMode.LIGHT -> "浅色"
+        ThemeMode.DARK -> "深色"
+    }
+    val styleLabel = if (uiStyle == UiStyle.MOCHI) "Mochi" else "经典"
+    Column(Modifier.fillMaxWidth()) {
+        MochiListSection(header = "外观") {
+            MochiListRow(
+                title = "深色模式",
+                subtitle = "跟随系统，或固定为浅色 / 深色",
+                value = themeLabel,
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            ) {
+                MochiSegmentedControl(
+                    selectedIndex = themeMode.ordinal,
+                    onSelect = { onTheme(ThemeMode.entries[it]) },
+                    items = persistentListOf("跟随系统", "浅色", "深色"),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Spacer(Modifier.size(18.dp))
+        MochiListSection(header = "组件主题") {
+            MochiListRow(
+                title = "组件外观",
+                subtitle = "Mochi 使用连续圆角、弹性反馈与 AGSL 液态玻璃，主题色保持不变",
+                value = styleLabel,
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            ) {
+                MochiSegmentedControl(
+                    selectedIndex = if (uiStyle == UiStyle.MOCHI) 1 else 0,
+                    onSelect = {
+                        onUiStyle(
+                            if (it == 1) UiStyle.MOCHI else UiStyle.CLASSIC,
+                        )
+                    },
+                    items = persistentListOf("经典", "Mochi"),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

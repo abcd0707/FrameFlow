@@ -44,6 +44,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +86,11 @@ import com.dsh.transcoder.core.formatBytes
 import com.dsh.transcoder.core.formatDuration
 import com.dsh.transcoder.core.formatFps
 import com.dsh.transcoder.ui.theme.TabularNumbers
+import ui.feice.mochi.effect.glass.MochiBackdrop
+import ui.feice.mochi.effect.glass.MochiGlassSurface
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.theme.MochiGlassDefaults
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -111,6 +121,11 @@ fun ConfigureScreen(
     val colors = MaterialTheme.colorScheme
     val running = state.phase == Phase.RUNNING
     val converting = lossless || video.isHls
+    val barBackdrop = if (LocalUiStyle.current == UiStyle.MOCHI) {
+        rememberMochiBackdrop(colors.background)
+    } else {
+        null
+    }
     val canStart = if (lossless) {
         losslessAvailable
     } else {
@@ -127,17 +142,7 @@ fun ConfigureScreen(
     }
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("转码设置", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+        topBar = { FlowTopBar(title = "转码设置", onBack = onBack, glassBackdrop = barBackdrop) },
         bottomBar = {
             StartBar(
                 enabled = !running && canStart,
@@ -145,6 +150,7 @@ fun ConfigureScreen(
                 summary = startSummary,
                 verb = if (converting) "转换" else "转码",
                 onStart = onStart,
+                glassBackdrop = barBackdrop,
             )
         },
     ) { padding ->
@@ -152,6 +158,13 @@ fun ConfigureScreen(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .then(
+                    if (barBackdrop != null) {
+                        Modifier.mochiBackdropSource(barBackdrop)
+                    } else {
+                        Modifier
+                    },
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
@@ -407,65 +420,123 @@ private fun ConversionModeCard(
 }
 
 @Composable
-private fun StartBar(
+fun StartBar(
     enabled: Boolean,
     running: Boolean,
     summary: String,
     verb: String = "转码",
     onStart: () -> Unit,
+    glassBackdrop: MochiBackdrop? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        color = colors.surfaceContainer,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        shadowElevation = 14.dp,
-        tonalElevation = 2.dp,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+    if (glassBackdrop != null && LocalUiStyle.current == UiStyle.MOCHI) {
+        // 保留原有全宽底栏轮廓：玻璃顶部圆角、底部延伸到屏幕外由窗口裁掉，
+        // 避免 MochiGlassSurface 四角同半径在底部露出圆角空隙。
+        val extraPx = with(LocalDensity.current) { 28.dp.roundToPx() }
+        Box(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .layout { measurable, constraints ->
+                        val w = constraints.maxWidth
+                        val h = constraints.maxHeight
+                        if (w <= 0 || h <= 0) {
+                            val p = measurable.measure(constraints)
+                            return@layout layout(p.width, p.height) { p.place(0, 0) }
+                        }
+                        val p = measurable.measure(Constraints.fixed(w, h + extraPx))
+                        layout(w, h) { p.place(0, 0) }
+                    },
             ) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
+                MochiGlassSurface(
+                    modifier = Modifier.fillMaxSize(),
+                    material = MochiGlassDefaults.Regular,
+                    backdrop = glassBackdrop,
+                    cornerRadius = 28.dp,
+                ) {}
             }
-            Spacer(Modifier.height(10.dp))
-            GradientButton(
-                onClick = onStart,
+            StartBarContent(
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    if (running) Icons.Rounded.AutoAwesome else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (running) "正在${verb}…" else "开始${verb}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
+                running = running,
+                summary = summary,
+                verb = verb,
+                onStart = onStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            )
+        }
+    } else {
+        Surface(
+            color = colors.surfaceContainer,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shadowElevation = 14.dp,
+            tonalElevation = 2.dp,
+        ) {
+            StartBarContent(
+                enabled = enabled,
+                running = running,
+                summary = summary,
+                verb = verb,
+                onStart = onStart,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartBarContent(
+    enabled: Boolean,
+    running: Boolean,
+    summary: String,
+    verb: String,
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                summary,
+                style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        GradientButton(
+            onClick = onStart,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                if (running) Icons.Rounded.AutoAwesome else Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (running) "正在${verb}…" else "开始${verb}",
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }
@@ -907,26 +978,42 @@ private fun BitrateCard(
     SectionCard(
         title = "码率与体积",
         trailing = {
-            FilterChip(
-                selected = settings.autoBitrate,
-                onClick = onAutoBitrate,
-                label = { Text("推荐", style = MaterialTheme.typography.labelMedium) },
-                leadingIcon = {
-                    Icon(
-                        Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                },
-                shape = RoundedCornerShape(10.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.surfaceContainerHigh,
-                    labelColor = colors.onSurfaceVariant,
-                    selectedContainerColor = colors.primaryContainer,
-                    selectedLabelColor = colors.onPrimaryContainer,
-                    selectedLeadingIconColor = colors.onPrimaryContainer,
-                ),
-            )
+            if (LocalUiStyle.current == UiStyle.MOCHI) {
+                val mochi = MochiChipDefaults.colors().copy(
+                    container = colors.surfaceContainerHigh,
+                    content = colors.onSurfaceVariant,
+                    selectedContainer = colors.primaryContainer,
+                    selectedContent = colors.onPrimaryContainer,
+                )
+                MochiChip(
+                    label = "推荐",
+                    selected = settings.autoBitrate,
+                    onClick = onAutoBitrate,
+                    showCheck = settings.autoBitrate,
+                    colors = mochi,
+                )
+            } else {
+                FilterChip(
+                    selected = settings.autoBitrate,
+                    onClick = onAutoBitrate,
+                    label = { Text("推荐", style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = colors.surfaceContainerHigh,
+                        labelColor = colors.onSurfaceVariant,
+                        selectedContainerColor = colors.primaryContainer,
+                        selectedLabelColor = colors.onPrimaryContainer,
+                        selectedLeadingIconColor = colors.onPrimaryContainer,
+                    ),
+                )
+            }
         },
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -944,7 +1031,7 @@ private fun BitrateCard(
             )
         }
         Spacer(Modifier.height(4.dp))
-        Slider(
+        AppSlider(
             value = (settings.bitrateBps / 1_000_000f).coerceIn(loMbps, sliderEnd),
             onValueChange = { mbps ->
                 onBitrate((mbps * 10).roundToInt() * 100_000)

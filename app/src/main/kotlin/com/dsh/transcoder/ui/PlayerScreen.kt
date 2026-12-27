@@ -186,7 +186,7 @@ fun PlayerScreen(video: VideoInfo, onBack: () -> Unit) {
                 .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            AppIconButton(onClick = onBack, glass = false) {
                 Icon(Icons.Rounded.ArrowBack, contentDescription = "返回", tint = Color.White)
             }
             Column(Modifier.weight(1f)) {
@@ -219,7 +219,7 @@ fun PlayerScreen(video: VideoInfo, onBack: () -> Unit) {
                     .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 8.dp),
             ) {
-                Slider(
+                AppSlider(
                     value = sliderValue.coerceIn(0f, 1f),
                     onValueChange = {
                         dragging = true
@@ -250,7 +250,7 @@ fun PlayerScreen(video: VideoInfo, onBack: () -> Unit) {
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { togglePlayback() }, enabled = prepared) {
+                    AppIconButton(onClick = { togglePlayback() }, enabled = prepared, glass = false) {
                         Icon(
                             imageVector = when {
                                 completed -> Icons.Rounded.Replay

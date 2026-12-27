@@ -15,11 +15,12 @@
 - 输出历史（最近 60 条）与打开历史记录
 - 设备性能检测与自动参数推荐（编码器、分辨率上限、码率、线程数）
 - 深浅主题、M3U8 播放器与界面背景流动色块效果
+- 默认使用 Mochi 组件主题，可在设置中切换「经典 / Mochi」；主题色保持不变，Mochi 下返回按钮使用主题主色
 
 ## 技术栈
 
 - Android 10+（minSdk 29），compileSdk 36，仅 arm64-v8a
-- Kotlin + Jetpack Compose + Material 3
+- Kotlin + Jetpack Compose + Material 3 / Mochi Compose 0.7.0
 - Rust（JNI）+ FFmpeg + x265
 - Android MediaCodec 硬件编码
 - 前台服务与通知
@@ -46,6 +47,25 @@ build.sh              一键构建脚本
 - `rust/ffmpeg-libs/`：与 `jniLibs` 中内容相同的 FFmpeg / x265 动态库，供 Rust 链接使用
 
 `libtranscoder_core.so` 也会由 `build.sh` 在构建时重新编译生成。
+
+## 组件主题
+
+应用默认启用 **Mochi**，可在 **设置 → 外观 → 组件主题** 中切换为经典：
+
+- **经典**：原有的 Material 3 控件。
+- **Mochi**：来自 [mochi-compose](https://github.com/feice11/mochi-compose) 的按钮、芯片、开关、滑块、单选、图标按钮和表面卡片，带来连续圆角、弹性按压和触感反馈。
+  - Mochi 模式启用 `mochiGlassMaterials()` 液态玻璃：Android 13+ 使用 AGSL，Android 10–12 自动回退到 GLSL / 毛玻璃。
+  - 玻璃效果用于主操作按钮（ProminentGlass）、图标按钮、MochiTitleBar 顶栏按钮、MochiSheet 设置弹层、MochiDialog 确认框和 MochiToastHost 提示；危险操作保持实色红，播放器白色图标保持透明按钮。
+  - Mochi 模式顶栏使用 `MochiTitleBar`；首页使用 `MochiLargeTitleScaffold`，历史页使用 `MochiLazyCompactTitleScaffold`，标题随滚动收起。
+  - 转码设置、m3u8 工作台、MP4 转 m3u8 的顶栏背景为全宽玻璃（从页面滚动内容采样），玻璃表面直接包裹标题栏，顶栏高度与玻璃完全一致；转码设置和 MP4 转 m3u8 的底部操作栏也使用全宽玻璃表面，保留原顶部圆角轮廓。
+  - 设置弹层使用 `MochiSheet`，并固定为半屏玻璃档位、内容在面板内滚动，使设置背景始终保持玻璃效果，不会在拉高后变成不透明底。内部外观、设备与性能设置使用 `MochiListSection` / `MochiListRow`，深浅色与组件主题选择使用 `MochiSegmentedControl`。
+  - 页面转场统一：Mochi 主题所有页面使用 `MochiBlurCrossfade` 模糊交叉；经典主题所有页面统一使用淡入缩放，不再依赖不同页面之间的多套转场。
+  - 清空历史与取消转码确认框使用 `MochiDialog`；提示条使用 `MochiToastHost`。
+  - 进度页的进度环、加载指示等进度展示按要求保持原实现，不替换为 Mochi 进度组件。
+  - 经典模式仍使用 Material 顶栏、ModalBottomSheet、AlertDialog 和 SnackbarHost。
+  - 液态玻璃会实时采样和渲染背景，功耗和 GPU 占用高于纯色；切回“经典”即关闭。
+
+两套风格共用 `LightColors` / `DarkColors`，切换组件主题不会改变应用的主题色；选择会保存在 `transcoder_prefs` 的 `ui_style` 键中。
 
 ## 环境要求
 

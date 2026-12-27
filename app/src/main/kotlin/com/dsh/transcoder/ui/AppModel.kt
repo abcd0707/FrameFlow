@@ -31,6 +31,9 @@ enum class Screen { HOME, CONFIGURE, PROGRESS, HLS_WORKBENCH, HLS_EXPORT, HISTOR
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** 组件主题：经典 Material 3 或 Mochi 组件库；颜色角色始终复用现有配色。 */
+enum class UiStyle { CLASSIC, MOCHI }
+
 enum class Engine { HARDWARE, SOFTWARE }
 
 data class SettingsState(
@@ -59,6 +62,7 @@ object AppModel {
     /** 当前源视频是否为“仅换封装、不重新编码”模式 */
     var lossless by mutableStateOf(false)
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
+    var uiStyle by mutableStateOf(UiStyle.MOCHI)
     /** MP4 → m3u8 的源文件（等待用户确认设置后再转换） */
     var hlsSource by mutableStateOf<VideoInfo?>(null)
     var hlsSourceThumbnail by mutableStateOf<ImageBitmap?>(null)

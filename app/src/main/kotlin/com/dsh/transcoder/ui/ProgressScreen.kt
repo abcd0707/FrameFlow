@@ -68,8 +68,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,6 +113,7 @@ import com.dsh.transcoder.core.Phase
 import com.dsh.transcoder.core.JobKind
 import com.dsh.transcoder.core.JobRequest
 import com.dsh.transcoder.core.TranscodeState
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import com.dsh.transcoder.core.formatBytes
 import com.dsh.transcoder.core.formatDuration
 import com.dsh.transcoder.core.formatFps
@@ -157,8 +163,9 @@ fun ProgressScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
+                // 进度页没有标题脚手架提供的局部背景源，关闭这里对页面背景的玻璃采样，避免按钮采样到自身。
+                CompositionLocalProvider(LocalMochiBackdrop provides null) {
+                    AppBackButton(onClick = onBack)
                 }
                 Text(
                     when (phase) {
@@ -331,7 +338,7 @@ private fun RunningContent(state: TranscodeState, onCancel: () -> Unit) {
             }
         }
         Spacer(Modifier.height(20.dp))
-        OutlinedButton(
+        AppOutlinedButton(
             onClick = { showDialog = true },
             enabled = !state.cancelling,
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -357,31 +364,54 @@ private fun RunningContent(state: TranscodeState, onCancel: () -> Unit) {
     }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = colors.surfaceContainerHigh,
-            title = { Text(if (isHls) "取消转换？" else "取消转码？") },
-            text = { Text("已经处理的画面不会保存，输出文件也会被删除。") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDialog = false
-                        onCancel()
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError,
+        if (LocalUiStyle.current == UiStyle.MOCHI) {
+            MochiDialog(
+                visible = showDialog,
+                onDismissRequest = { showDialog = false },
+                title = if (isHls) "取消转换？" else "取消转码？",
+                message = "已经处理的画面不会保存，输出文件也会被删除。",
+                actions = persistentListOf(
+                    MochiDialogAction(
+                        label = if (isHls) "继续转换" else "继续转码",
+                        role = MochiDialogActionRole.Cancel,
+                        onClick = { showDialog = false },
                     ),
-                ) { Text(if (isHls) "取消转换" else "取消转码") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text(if (isHls) "继续转换" else "继续转码")
-                }
-            },
-        )
+                    MochiDialogAction(
+                        label = if (isHls) "取消转换" else "取消转码",
+                        role = MochiDialogActionRole.Destructive,
+                        onClick = { onCancel() },
+                    ),
+                ),
+            )
+        } else {
+        if (showDialog) {
+            AlertDialog(
+                onDismissRequest = { showDialog = false },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = colors.surfaceContainerHigh,
+                title = { Text(if (isHls) "取消转换？" else "取消转码？") },
+                text = { Text("已经处理的画面不会保存，输出文件也会被删除。") },
+                confirmButton = {
+                    AppButton(
+                        onClick = {
+                            showDialog = false
+                            onCancel()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.error,
+                            contentColor = colors.onError,
+                        ),
+                    ) { Text(if (isHls) "取消转换" else "取消转码") }
+                },
+                dismissButton = {
+                    AppTextButton(onClick = { showDialog = false }) {
+                        Text(if (isHls) "继续转换" else "继续转码")
+                    }
+                },
+            )
+        }
+        }
     }
 }
 
@@ -908,7 +938,7 @@ private fun SuccessContent(state: TranscodeState, onOpenOutput: () -> Unit, onAg
         }
         if (!hlsFolder) {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            AppOutlinedButton(
                 onClick = onAgain,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = CircleShape,
@@ -1197,7 +1227,7 @@ private fun FailedContent(
             }
         }
         Spacer(Modifier.height(10.dp))
-        TextButton(
+        AppTextButton(
             onClick = { showLog = true },
             modifier = Modifier.fillMaxWidth().height(44.dp),
             shape = CircleShape,
@@ -1211,7 +1241,7 @@ private fun FailedContent(
             Text("查看完整错误日志", style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.height(12.dp))
-        Button(
+        AppButton(
             onClick = onRetry,
             enabled = canRetry,
             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -1226,7 +1256,7 @@ private fun FailedContent(
             Text("重试", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
+        AppOutlinedButton(
             onClick = onBackToConfigure,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = CircleShape,
@@ -1275,7 +1305,7 @@ private fun ErrorLogDialog(log: String, onDismiss: () -> Unit) {
                         color = colors.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onDismiss) {
+                    AppIconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, contentDescription = "关闭")
                     }
                 }
@@ -1307,7 +1337,7 @@ private fun ErrorLogDialog(log: String, onDismiss: () -> Unit) {
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = {
                             clipboard.setText(AnnotatedString(log))
                             Toast.makeText(context, "日志已复制", Toast.LENGTH_SHORT).show()
@@ -1325,7 +1355,7 @@ private fun ErrorLogDialog(log: String, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(6.dp))
                         Text("复制日志", style = MaterialTheme.typography.labelLarge)
                     }
-                    Button(
+                    AppButton(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = CircleShape,

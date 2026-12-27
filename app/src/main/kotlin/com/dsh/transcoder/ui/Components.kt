@@ -11,16 +11,19 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,9 +37,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor as MaterialContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +59,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.theme.LocalContentColor as MochiContentColor
+import ui.feice.mochi.theme.MochiTheme
 
 /** 入场动画：淡入 + 轻微上移，用于页面里的卡片依次出现。 */
 @Composable
@@ -82,74 +95,99 @@ fun SectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
-        shadowElevation = 1.dp,
-    ) {
-        Box {
-            // 顶部一层极淡的暖色光泽，增加卡片的层次
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                colors.primary.copy(alpha = 0.045f),
-                                Color.Transparent,
-                            ),
+    val mochi = LocalUiStyle.current == UiStyle.MOCHI
+    val cardShape = if (mochi) MochiTheme.shapes.large else RoundedCornerShape(26.dp)
+    if (mochi) {
+        MochiSurface(
+            modifier = modifier
+                .fillMaxWidth()
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), cardShape),
+            shape = cardShape,
+            color = colors.surfaceContainerLow,
+            contentColor = colors.onSurface,
+        ) {
+            SectionCardInterior(title, trailing, content)
+        }
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = cardShape,
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+            shadowElevation = 1.dp,
+        ) {
+            SectionCardInterior(title, trailing, content)
+        }
+    }
+}
+
+@Composable
+private fun SectionCardInterior(
+    title: String?,
+    trailing: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box {
+        // 顶部一层极淡的暖色光泽，增加卡片的层次
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            colors.primary.copy(alpha = 0.045f),
+                            Color.Transparent,
                         ),
                     ),
-            )
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                colors.onSurface.copy(alpha = 0.07f),
-                                Color.Transparent,
-                            ),
+                ),
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            colors.onSurface.copy(alpha = 0.07f),
+                            Color.Transparent,
                         ),
                     ),
-            )
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                if (title != null || trailing != null) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (title != null) {
-                            Box(
-                                Modifier
-                                    .width(4.dp)
-                                    .height(18.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(colors.primary, colors.tertiary),
-                                        ),
+                ),
+        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+            if (title != null || trailing != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (title != null) {
+                        Box(
+                            Modifier
+                                .width(4.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(colors.primary, colors.tertiary),
                                     ),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        trailing?.invoke()
+                                ),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    trailing?.invoke()
                 }
-                content()
+                Spacer(Modifier.height(12.dp))
             }
+            content()
         }
     }
 }
@@ -163,6 +201,26 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        val mochi = MochiChipDefaults.colors().copy(
+            container = colors.surfaceContainerHigh,
+            content = colors.onSurfaceVariant,
+            selectedContainer = colors.primaryContainer,
+            selectedContent = colors.onPrimaryContainer,
+            disabledContainer = colors.surfaceContainerHigh.copy(alpha = 0.4f),
+            disabledContent = colors.onSurface.copy(alpha = 0.35f),
+        )
+        MochiChip(
+            label = label,
+            selected = selected,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            showCheck = selected,
+            colors = mochi,
+        )
+        return
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -194,6 +252,36 @@ fun PresetPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        val style = if (selected) MochiButtonStyle.Filled else MochiButtonStyle.Tonal
+        val mochi = MochiButtonDefaults.colors(style).copy(
+            container = if (selected) colors.primary else colors.surfaceContainerHigh,
+            content = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+            disabledContainer = colors.surfaceContainerHigh.copy(alpha = 0.4f),
+            disabledContent = colors.onSurfaceVariant.copy(alpha = 0.35f),
+        )
+        MochiButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 38.dp),
+            style = style,
+            colors = mochi,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        ) {
+            CompositionLocalProvider(MaterialContentColor provides MochiContentColor.current) {
+                if (selected) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    maxLines = 1,
+                )
+            }
+        }
+        return
+    }
     val container by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.surfaceContainerHigh,
         animationSpec = tween(220),
@@ -273,6 +361,25 @@ fun GradientButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    if (LocalUiStyle.current == UiStyle.MOCHI) {
+        MochiButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(height),
+            style = MochiButtonStyle.ProminentGlass,
+            colors = MochiButtonDefaults.colors(MochiButtonStyle.ProminentGlass).copy(
+                container = colors.primary,
+                content = colors.onPrimary,
+                disabledContainer = colors.onSurface.copy(alpha = 0.12f),
+                disabledContent = colors.onSurface.copy(alpha = 0.38f),
+            ),
+        ) {
+            CompositionLocalProvider(MaterialContentColor provides MochiContentColor.current) {
+                content()
+            }
+        }
+        return
+    }
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.55f,
         animationSpec = tween(220),

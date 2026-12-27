@@ -11,6 +11,7 @@ import com.dsh.transcoder.core.TranscodeCenter
 import com.dsh.transcoder.ui.AppModel
 import com.dsh.transcoder.ui.Screen
 import com.dsh.transcoder.ui.ThemeMode
+import com.dsh.transcoder.ui.UiStyle
 import com.dsh.transcoder.ui.TranscodeApp
 
 class MainActivity : ComponentActivity() {
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
         AppModel.themeMode = runCatching {
             ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
         }.getOrDefault(ThemeMode.SYSTEM)
+        AppModel.uiStyle = runCatching {
+            UiStyle.valueOf(prefs.getString("ui_style", UiStyle.MOCHI.name) ?: UiStyle.MOCHI.name)
+        }.getOrDefault(UiStyle.MOCHI)
         openProgressIfNeeded(intent)
         setContent {
             TranscodeApp()

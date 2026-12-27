@@ -60,6 +60,8 @@ import com.dsh.transcoder.core.formatBytes
 import com.dsh.transcoder.core.formatDuration
 import com.dsh.transcoder.core.formatFps
 import com.dsh.transcoder.ui.theme.TabularNumbers
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 
 @Composable
 fun HlsWorkbenchScreen(
@@ -76,11 +78,19 @@ fun HlsWorkbenchScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val hls = video?.takeIf { it.isHls }
+    val barBackdrop = if (LocalUiStyle.current == UiStyle.MOCHI) {
+        rememberMochiBackdrop(colors.background)
+    } else {
+        null
+    }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = {
+            FlowTopBar(
+                title = "m3u8 工作台",
+                onBack = onBack,
+                glassBackdrop = barBackdrop,
+                classicTitle = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier
@@ -104,12 +114,6 @@ fun HlsWorkbenchScreen(
                         Text("m3u8 工作台", style = MaterialTheme.typography.titleLarge)
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { padding ->
@@ -117,6 +121,13 @@ fun HlsWorkbenchScreen(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .then(
+                    if (barBackdrop != null) {
+                        Modifier.mochiBackdropSource(barBackdrop)
+                    } else {
+                        Modifier
+                    },
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
@@ -352,7 +363,7 @@ private fun HlsSelectedContent(
             Spacer(Modifier.width(6.dp))
             Text("转成 MP4", style = MaterialTheme.typography.titleSmall)
         }
-        OutlinedButton(
+        AppOutlinedButton(
             onClick = onPlay,
             enabled = !probing && !busy,
             modifier = Modifier.weight(1f).height(56.dp),
@@ -369,7 +380,7 @@ private fun HlsSelectedContent(
         }
     }
     Spacer(Modifier.height(10.dp))
-    OutlinedButton(
+    AppOutlinedButton(
         onClick = onPickFolder,
         enabled = !probing && !busy,
         modifier = Modifier.fillMaxWidth().height(46.dp),

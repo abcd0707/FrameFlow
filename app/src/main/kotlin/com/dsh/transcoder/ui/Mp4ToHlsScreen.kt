@@ -52,6 +52,8 @@ import com.dsh.transcoder.core.formatBytes
 import com.dsh.transcoder.core.formatDuration
 import com.dsh.transcoder.core.formatFps
 import com.dsh.transcoder.ui.theme.TabularNumbers
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 
 private val SegmentOptions = listOf(2, 4, 6, 10)
 
@@ -68,83 +70,40 @@ fun Mp4ToHlsScreen(
     onStart: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val barBackdrop = if (LocalUiStyle.current == UiStyle.MOCHI) {
+        rememberMochiBackdrop(colors.background)
+    } else {
+        null
+    }
     val copyCompatible = AppModel.isHlsCopyCompatible(source)
     val copies = !forceTranscode && copyCompatible
     val modeLabel = if (copies) "无损优先" else "重编码 H.264/AAC"
     val summary = "${source.displayWidth}×${source.displayHeight} · m3u8 · ${segmentSeconds} 秒分片 · $modeLabel"
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("MP4 转 m3u8 · 设置", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+        topBar = { FlowTopBar(title = "MP4 转 m3u8 · 设置", onBack = onBack, glassBackdrop = barBackdrop) },
         bottomBar = {
-            Surface(
-                color = colors.surfaceContainer,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                shadowElevation = 14.dp,
-                tonalElevation = 2.dp,
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            summary,
-                            style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    GradientButton(
-                        onClick = onStart,
-                        enabled = !running,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            if (running) Icons.Rounded.AutoAwesome else Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (running) "正在转换…" else "开始转换",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
+            StartBar(
+                enabled = !running,
+                running = running,
+                summary = summary,
+                verb = "转换",
+                onStart = onStart,
+                glassBackdrop = barBackdrop,
+            )
         },
     ) { padding ->
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .then(
+                    if (barBackdrop != null) {
+                        Modifier.mochiBackdropSource(barBackdrop)
+                    } else {
+                        Modifier
+                    },
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {

@@ -8,6 +8,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -16,6 +17,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.dsh.transcoder.ui.LocalUiStyle
+import com.dsh.transcoder.ui.UiStyle
+import ui.feice.mochi.material3.MochiMaterialTheme
+import ui.feice.mochi.theme.MochiMaterials
+import ui.feice.mochi.theme.mochiGlassMaterials
+
+// Mochi 主题的材质：经典模式保持纯色；Mochi 模式启用整套液态玻璃。
+// Android 13+ 使用 AGSL；Android 10–12 按库的规则回退到 GLSL / 毛玻璃。
+private val SolidMochiMaterials = MochiMaterials(scrollEdge = null)
+private val GlassMochiMaterials = mochiGlassMaterials()
 
 val LightColors = lightColorScheme(
     primary = Color(0xFF8F4D21),
@@ -122,7 +133,11 @@ val AppShapes = Shapes(
 )
 
 @Composable
-fun TranscodeTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+fun TranscodeTheme(
+    darkTheme: Boolean,
+    mochiStyle: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -138,6 +153,17 @@ fun TranscodeTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = AppTypography,
         shapes = AppShapes,
-        content = content,
-    )
+    ) {
+        // Mochi 的桥接主题始终挂载，只切换控件外观开关，避免切换风格时重建整棵界面。
+        MochiMaterialTheme(
+            useMochiControls = mochiStyle,
+            materials = if (mochiStyle) GlassMochiMaterials else SolidMochiMaterials,
+        ) {
+            CompositionLocalProvider(
+                LocalUiStyle provides if (mochiStyle) UiStyle.MOCHI else UiStyle.CLASSIC,
+            ) {
+                content()
+            }
+        }
+    }
 }
