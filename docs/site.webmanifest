@@ -1,7 +1,7 @@
 {
   "name": "帧流 FrameFlow",
   "short_name": "帧流",
-  "description": "手机，就是转码工作站。本机视频转码、无损封装与 m3u8 工作台。",
+  "description": "手机，就是转码工作站。MIT 开源的 Android 本机视频转码、无损封装与 m3u8 工作台。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -6,13 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" id="meta-theme-color" content="#FFF7F1">
   <title>帧流 FrameFlow · 手机，就是转码工作站</title>
-  <meta name="description" content="帧流（FrameFlow）是 Android 本机视频转码工具：5 种编码与 3 种容器、硬件 MediaCodec / 软件 FFmpeg 双引擎、无损封装、m3u8 工作台与 Mochi 液态玻璃主题。">
+  <meta name="description" content="帧流（FrameFlow）是 MIT 开源的 Android 本机视频转码工具：5 种编码与 3 种容器、硬件 MediaCodec / 软件 FFmpeg 双引擎、无损封装、m3u8 工作台与 Mochi 液态玻璃主题。">
   <link rel="canonical" href="https://abcd0707.github.io/FrameFlow/">
+  <link rel="license" href="https://github.com/abcd0707/FrameFlow/blob/main/LICENSE">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:site_name" content="帧流 FrameFlow">
   <meta property="og:title" content="帧流 FrameFlow · 手机，就是转码工作站">
-  <meta property="og:description" content="一部 344 MB 的视频，在手机上变成 53.1 MB。本机视频转码、无损封装与 m3u8 工作台，全程不上传云端。">
+  <meta property="og:description" content="一部 344 MB 的视频，在手机上变成 53.1 MB。本机视频转码、无损封装与 m3u8 工作台，全程不上传云端，MIT 开源。">
   <meta property="og:url" content="https://abcd0707.github.io/FrameFlow/">
   <meta property="og:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
   <meta property="og:image:width" content="1200">
@@ -20,7 +21,7 @@
   <meta property="og:image:alt" content="帧流封面：视频瘦身85%，344 MB 到 53.1 MB，本机完成">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="帧流 FrameFlow · 手机，就是转码工作站">
-  <meta name="twitter:description" content="视频瘦身 85%：本机转码、无损封装与 m3u8 工作台，Android 本机应用。">
+  <meta name="twitter:description" content="视频瘦身 85%：本机转码、无损封装与 m3u8 工作台，Android 开源应用。">
   <meta name="twitter:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon-32.png">
@@ -47,13 +48,14 @@
     "name": "帧流 FrameFlow",
     "alternateName": "FrameFlow",
     "url": "https://abcd0707.github.io/FrameFlow/",
-    "description": "Android 本机视频转码、无损封装、m3u8 工作台与 Mochi 液态玻璃主题。",
+    "description": "Android 本机视频转码、无损封装、m3u8 工作台与 Mochi 液态玻璃主题，MIT 开源。",
     "softwareVersion": "1.6",
     "operatingSystem": "Android 10+",
     "applicationCategory": "MultimediaApplication",
     "downloadUrl": "https://github.com/abcd0707/FrameFlow/releases/download/v1.6/FrameFlow-1.6.apk",
     "codeRepository": "https://github.com/abcd0707/FrameFlow",
-    "image": "https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg"
+    "image": "https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg",
+    "license": "https://github.com/abcd0707/FrameFlow/blob/main/LICENSE"
   }
   </script>
   <script defer src="./assets/vendor/hyalite.js"></script>
@@ -107,7 +109,7 @@
     <section class="hero" id="top">
       <div class="container hero-inner">
         <div class="hero-copy">
-          <p class="eyebrow" data-reveal><span class="dot"></span>帧流 v1.6 · 现已发布</p>
+          <p class="eyebrow" data-reveal><span class="dot"></span>帧流 v1.6 · MIT 开源</p>
           <h1 data-reveal>手机，就是<br><span class="grad">转码工作站。</span></h1>
           <p class="lead" data-reveal>把视频转码、无损封装与 m3u8 工作台，<strong>全部放回 Android 手机本机完成</strong>。</p>
           <p class="hero-proof" data-reveal>一部 <b>344 MB</b> 的视频，变成 <b>53.1 MB</b>，省下 <b>85%</b>。不上传云端，也不用等电脑。</p>
@@ -462,7 +464,7 @@ segment_001.ts</code></pre>
     <section class="section opensource" id="opensource">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow" data-reveal><span class="dot"></span>07 / 技术与仓库</p>
+          <p class="eyebrow" data-reveal><span class="dot"></span>07 / 开源与技术</p>
           <h2 data-reveal>把原理，也摊开给你看。</h2>
           <p data-reveal>帧流使用 Jetpack Compose 构建界面，转码核心用 Rust 编写，并通过 JNI 调用 FFmpeg 与 x265；硬件编码由 Android MediaCodec 完成。</p>
         </div>
@@ -470,17 +472,18 @@ segment_001.ts</code></pre>
           <article class="os-card glass-liquid js-liquid" data-liquid="card" data-reveal>
             <h3>技术栈</h3>
             <div class="tech-chips" aria-label="技术栈列表">
-              <span>Android 10+</span><span>arm64-v8a</span><span>Kotlin</span><span>Jetpack Compose</span><span>Material 3</span><span>Rust</span><span>FFmpeg</span><span>x265</span><span>MediaCodec</span>
+              <span>Android 10+</span><span>arm64-v8a</span><span>Kotlin</span><span>Jetpack Compose</span><span>Material 3</span><span>Rust</span><span>FFmpeg</span><span>x265</span><span>MediaCodec</span><span>MIT License</span>
             </div>
             <p>硬件编码、软件编码、无损封装与 HLS 处理都在本机完成；视频不上传云端。</p>
           </article>
           <article class="os-card glass-liquid js-liquid" data-liquid="card" data-reveal>
-            <h3>公开仓库</h3>
-            <p>查看源码、提交 issue，或从 Releases 获取版本。</p>
+            <h3>开源仓库</h3>
+            <p>查看源码、提交 issue，或从 Releases 获取版本。本项目以 MIT License 开源。</p>
             <div class="os-links">
               <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
               <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow/releases" target="_blank" rel="noopener noreferrer">全部版本</a>
               <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+              <a class="btn btn-secondary btn-small" href="https://github.com/abcd0707/FrameFlow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT 许可证</a>
             </div>
           </article>
         </div>
@@ -540,7 +543,7 @@ segment_001.ts</code></pre>
         <a href="https://github.com/abcd0707/FrameFlow/releases" target="_blank" rel="noopener noreferrer">Releases</a>
       </div>
       <div class="footer-note">
-        <p>© 2026 帧流 FrameFlow · 本页截图来自真实应用。</p>
+        <p>© 2026 帧流 FrameFlow · 本页截图来自真实应用 · 本项目以 <a href="https://github.com/abcd0707/FrameFlow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a> 开源。</p>
         <p>液态玻璃光学效果由开源的 <a href="https://github.com/VII-Cae/hyalite--liquid-glass" target="_blank" rel="noopener noreferrer">Hyalite</a>（MIT）驱动；Mochi 组件主题来自 <a href="https://github.com/feice11/mochi-compose" target="_blank" rel="noopener noreferrer">mochi-compose</a>。</p>
         <p>宣传片配乐与音效为 AI 合成，中文口播：晓晓。</p>
       </div>
