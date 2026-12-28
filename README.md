@@ -6,6 +6,8 @@
 下载：[GitHub Releases](https://github.com/abcd0707/FrameFlow/releases) · [蓝奏浏览器分享](https://wwr.lanzoui.com/b0188yf15e)（提取码 `368r`）  
 许可证：[MIT License](LICENSE)
 
+资料：[隐私政策](https://abcd0707.github.io/FrameFlow/privacy.html) · [用户协议](https://abcd0707.github.io/FrameFlow/terms.html) · [开源许可](https://abcd0707.github.io/FrameFlow/licenses.html)
+
 ## 界面预览
 
 截图使用浅色主题与默认 Mochi 组件主题。
@@ -134,7 +136,9 @@ gradle assembleRelease
 
 ## 许可证
 
-本项目采用 [MIT License](LICENSE) 开源。
+本项目自有代码采用 [MIT License](LICENSE) 开源；第三方组件继续适用各自许可证。
+
+官网、Android 应用使用的第三方组件及其许可说明见[开源许可与第三方组件](https://abcd0707.github.io/FrameFlow/licenses.html)。
 
 ## 说明
 

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" id="meta-theme-color" content="#FFF7F1">
+  <title>隐私政策 · 帧流 FrameFlow</title>
+  <meta name="description" content="帧流 FrameFlow 隐私政策：说明 Android 应用与官网如何处理数据、使用哪些权限，以及如何查看和删除本地数据。">
+  <link rel="canonical" href="https://abcd0707.github.io/FrameFlow/privacy.html">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="帧流 FrameFlow">
+  <meta property="og:title" content="隐私政策 · 帧流 FrameFlow">
+  <meta property="og:description" content="帧流不要求账号，不收集、不上传你的视频；Android 应用与官网的数据处理说明。">
+  <meta property="og:url" content="https://abcd0707.github.io/FrameFlow/privacy.html">
+  <meta property="og:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="隐私政策 · 帧流 FrameFlow">
+  <meta name="twitter:description" content="帧流不要求账号，不收集、不上传你的视频；了解应用的权限与本地数据处理方式。">
+  <meta name="twitter:image" content="https://abcd0707.github.io/FrameFlow/assets/img/og-cover.jpg">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="stylesheet" href="./site.css?v=2">
+  <link rel="stylesheet" href="./legal.css?v=1">
+  <script>
+    (function () {
+      var d = document.documentElement, t = null;
+      d.classList.remove('no-js');
+      try { t = localStorage.getItem('frameflow-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      d.dataset.theme = t;
+    })();
+  </script>
+  <script defer src="./site.js?v=2"></script>
+</head>
+<body class="legal">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <div class="page-bg" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+    <div class="grid-veil"></div>
+  </div>
+
+  <header class="site-header">
+    <nav class="nav glass-liquid" aria-label="主导航">
+      <a class="brand" href="./" aria-label="帧流 FrameFlow 首页">
+        <img src="./assets/img/icon-192.png" width="40" height="40" alt="">
+        <span class="brand-name">帧流<small>FRAMEFLOW</small></span>
+      </a>
+      <div class="nav-links" id="nav-links">
+        <a href="./">首页</a>
+        <a href="./#features">核心能力</a>
+        <a href="./#download">下载</a>
+        <a href="./privacy.html" aria-current="page">隐私政策</a>
+        <a href="./terms.html">用户协议</a>
+        <a href="./licenses.html">开源许可</a>
+        <a class="mobile-download" href="./#download">获取 Android 版 <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="nav-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式">
+          <span class="tt-track" aria-hidden="true">
+            <svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+            <svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
+            <span class="tt-knob"></span>
+          </span>
+        </button>
+        <a class="btn btn-primary btn-small nav-cta" href="./#download">下载 Android 版</a>
+        <a class="nav-github" href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看帧流源码">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.57-.29-5.27-1.28-5.27-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.71 5.4-5.29 5.69.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="打开导航菜单">
+          <svg class="menu-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="menu-close-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="legal-main">
+    <div class="container">
+      <header class="legal-head">
+        <nav class="legal-crumbs" aria-label="面包屑导航">
+          <a href="./">首页</a><span aria-hidden="true">/</span><span>法律与资料</span><span aria-hidden="true">/</span><span>隐私政策</span>
+        </nav>
+        <p class="eyebrow"><span class="dot"></span>PRIVACY / 数据与隐私</p>
+        <h1>隐私政策</h1>
+        <p class="legal-meta">适用于帧流 FrameFlow Android 应用（当前版本 1.6，包名 <code>com.dsh.transcoder</code>）与官网 · 最后更新：<time datetime="2026-12-28">2026 年 12 月 28 日</time></p>
+      </header>
+
+      <div class="legal-layout">
+        <article class="legal-card">
+          <p class="legal-summary"><strong>简短结论：</strong>帧流不要求注册账号，不收集、不上传你的视频。Android 应用当前版本没有申请网络权限，转码、封装与 m3u8 处理都在设备本机完成。官网不使用广告、统计或第三方字体脚本。</p>
+
+          <div class="legal-body">
+            <section>
+              <h2 id="scope">1. 适用范围</h2>
+              <p>本政策适用于“帧流 FrameFlow”Android 应用（以下简称“本应用”）以及官方网站 <a href="./">https://abcd0707.github.io/FrameFlow/</a>（以下简称“本站”）。本应用由 GitHub 用户 <strong>abcd0707</strong> 以开源项目形式维护（以下简称“我们”）。</p>
+              <p>本政策说明我们如何处理与你有关的信息、本应用会申请哪些权限，以及你可以如何管理本地数据。如果某项功能另有单独说明，以该说明为准。</p>
+            </section>
+
+            <section>
+              <h2 id="contact">2. 联系方式</h2>
+              <p>如果你对本政策或数据处理有疑问，可以通过项目的 GitHub Issues 页面联系我们：<a href="https://github.com/abcd0707/FrameFlow/issues" target="_blank" rel="noopener noreferrer">github.com/abcd0707/FrameFlow/issues</a>。</p>
+              <p class="legal-small">Issues 是公开的。请不要在公开 Issue 中填写密码、验证码、支付信息或含有隐私内容的视频链接。</p>
+            </section>
+
+            <section>
+              <h2 id="app">3. 应用如何处理信息</h2>
+              <p><strong>本机处理原则。</strong>你选择的视频、音频与 m3u8 文件，以及生成的成片、转码进度和输出历史，都在你的 Android 设备本机处理或保存。这些文件只在本机由应用读取、处理或保存；我们不会通过本应用收集、接收或上传这些内容。</p>
+              <p><strong>没有网络权限。</strong>当前版本的应用清单没有声明 <code>android.permission.INTERNET</code>，也没有账号系统、云端同步、远程转码或在线统计功能。</p>
+              <h3>应用声明的权限及用途</h3>
+              <ul>
+                <li><code>POST_NOTIFICATIONS</code>：在 Android 13 及以上版本显示转码进度和完成通知。你可以拒绝该权限；拒绝后可能看不到进度提醒，但不影响本地文件处理。</li>
+                <li><code>FOREGROUND_SERVICE</code>、<code>FOREGROUND_SERVICE_DATA_SYNC</code>、<code>FOREGROUND_SERVICE_MEDIA_PROCESSING</code>：在转码期间保持前台服务运行，让任务在切换应用后继续，并显示进行中的状态。</li>
+                <li><code>WAKE_LOCK</code>：在转码运行时防止设备过早休眠，避免任务中断。</li>
+              </ul>
+              <p>当前版本未在应用清单中申请广泛存储访问、位置、通讯录、相机或麦克风权限。选择视频时，应用通过 Android 系统提供的文件选择或媒体访问机制获得你主动选择的文件；保存成片时使用系统媒体库或你指定的保存位置。</p>
+              <h3>本地保存的数据</h3>
+              <ul>
+                <li>外观设置、组件主题、转码偏好等配置保存在应用私有数据区。</li>
+                <li>输出历史保留在本机（当前版本显示最近 60 条）；成片保存在你设置的相册、Movies 或指定目录。</li>
+                <li>应用清单启用了 Android 系统备份（<code>allowBackup</code>）。如果你开启了系统或厂商备份服务，应用数据（例如设置与历史）可能由该系统备份服务保存；这由你的设备和系统备份设置决定，我们不会收到这些备份。</li>
+              </ul>
+              <p>清除应用数据或卸载应用通常可以删除应用私有数据，但已导出到相册或 Movies 的视频文件需要你在文件管理器中自行删除；系统备份中的副本请通过对应备份服务管理。</p>
+              <p><strong>我们不会收集或接收的信息：</strong>姓名、手机号、电子邮箱、账号凭证、通讯录、精确位置、设备广告标识符、你处理的视频内容，以及由我们控制的任何云端历史记录。</p>
+              <p>当前版本未集成广告、统计或崩溃上报 SDK。应用使用的界面与转码组件本身不具备向我们回传数据的功能；相关组件见<a href="./licenses.html">开源许可与第三方组件</a>。</p>
+            </section>
+
+            <section>
+              <h2 id="website">4. 官网如何处理信息</h2>
+              <p>本站是纯静态页面，不需要注册或登录，也没有留言表单。本站不使用广告、访问统计、跨站跟踪脚本、第三方字体或第三方前端脚本。</p>
+              <ul>
+                <li><strong>主题偏好：</strong>为了记住你选择的浅色或深色主题，本站会在浏览器本地使用 <code>localStorage</code> 保存一个名为 <code>frameflow-theme</code> 的值（<code>light</code> 或 <code>dark</code>）。它不会发送给我们，清除浏览器站点数据即可删除。</li>
+                <li><strong>剪贴板：</strong>首页的“复制提取码”按钮只会在你点击时把提取码写入系统剪贴板，不会读取剪贴板内容。</li>
+                <li><strong>托管日志：</strong>本站通过 GitHub Pages 托管。访问时，GitHub 可能按其隐私声明记录 IP 地址、浏览器信息等基础日志，用于安全与运维。详见 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub 隐私声明</a>。</li>
+                <li><strong>外部链接：</strong>下载、许可证与项目主页可能跳转到 GitHub、蓝奏分享、Hyalite、Mochi 等第三方站点。点击后由对应服务按其自己的隐私政策处理信息，本站不会向你或这些服务额外传输你的数据。</li>
+                <li><strong>微信等平台：</strong>如果你通过微信内置浏览器或其他第三方应用访问本站，微信或该应用可能按其政策处理网络、设备和访问信息；这部分不由本站控制。</li>
+              </ul>
+              <p>本站的页面、样式和脚本不包含第三方统计代码。GitHub Pages 的服务器日志由 GitHub 管理，我们不会从中建立用户画像。</p>
+            </section>
+
+            <section>
+              <h2 id="sharing">5. 信息共享、转让与公开披露</h2>
+              <p>我们不会出售、出租或主动向第三方提供你的个人信息或视频内容。由于本应用不收集、不上传这些信息，通常也不存在需要由我们披露的云端数据。</p>
+              <p>如果你通过本站访问第三方链接，或通过微信、GitHub、蓝奏等平台访问相关页面，对应平台会按其自身规则处理信息；这属于你与该平台之间的数据关系。</p>
+              <p>如我们未来需要因业务变化增加数据收集或第三方服务，我们会在本页面更新说明，并在适用法律要求时另行征得同意。</p>
+            </section>
+
+            <section>
+              <h2 id="retention">6. 保存期限与删除</h2>
+              <ul>
+                <li><strong>应用本地数据：</strong>保存在你的设备上，直至你清除应用数据、卸载应用或使用系统备份服务删除备份。我们不在服务器上保存这些数据。</li>
+                <li><strong>导出视频：</strong>保存在你选择的本地位置，由你自行管理；卸载应用不会自动删除这些成片。</li>
+                <li><strong>官网偏好：</strong>主题值保存在浏览器本地，直至你清除浏览器站点数据或更换设备。</li>
+                <li><strong>托管日志：</strong>由 GitHub 按其隐私声明和保留政策保存，具体期限由 GitHub 决定。</li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 id="rights">7. 你的权利</h2>
+              <p>由于我们不在服务器上保存你的个人信息，你可以直接在本机完成以下操作：</p>
+              <ul>
+                <li>在应用设置中查看和修改转码、保存位置与主题偏好，或在应用中清理输出历史。</li>
+                <li>通过 Android 系统设置清除本应用的存储数据，或卸载应用以删除应用私有数据。</li>
+                <li>在浏览器中清除本站的站点数据，删除主题偏好。</li>
+                <li>在文件管理器或相册中删除已经导出的视频文件。</li>
+              </ul>
+              <p>如果你认为我们持有与你有关的数据，或对本政策有疑问，可以通过 GitHub Issues 联系我们。为保护你的安全，我们可能需要你说明具体请求，但不会要求你提供密码、验证码或支付信息。</p>
+            </section>
+
+            <section>
+              <h2 id="minors">8. 未成年人</h2>
+              <p>本应用是本地视频处理工具，不面向未满 14 周岁的儿童单独提供，也不会有意收集儿童的个人信息。由于我们不收集账号或身份信息，未成年人可以在监护人指导下使用本应用；如监护人发现任何问题，可通过 GitHub Issues 联系我们。</p>
+            </section>
+
+            <section>
+              <h2 id="security">9. 安全</h2>
+              <p>当前版本不申请网络权限，视频处理在本机完成，这减少了数据在传输环节暴露的风险。但任何软件都不能保证绝对安全：请从本页提供的 GitHub Releases 或蓝奏分享等官方渠道获取安装包，并在可能的情况下核对下载页显示的 SHA-256 校验值。</p>
+              <p>第三方网站或他人修改过的安装包可能与本项目发布的内容不同。安装或使用时请确认来源，并自行评估风险。</p>
+            </section>
+
+            <section>
+              <h2 id="third-party">10. 第三方组件</h2>
+              <p>应用和官网使用了若干开源组件。它们主要在本机参与界面或转码处理，不具备向开发者回传数据的功能。各组件及其许可证说明见<a href="./licenses.html">开源许可与第三方组件</a>；项目自有代码以 <a href="https://github.com/abcd0707/FrameFlow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a> 发布。</p>
+            </section>
+
+            <section>
+              <h2 id="updates">11. 政策更新</h2>
+              <p>当应用功能、权限或网站服务发生变化时，我们可能会更新本政策。更新后的版本会发布在本页面，并修改页首的“最后更新”日期。若变更涉及实质性的数据处理方式，我们会在本页面显著说明，或在适用法律要求时另行提示。</p>
+              <p>本政策自 2026 年 12 月 28 日起适用。</p>
+            </section>
+          </div>
+
+          <div class="legal-foot">
+            <span>最后更新：<time datetime="2026-12-28">2026 年 12 月 28 日</time></span>
+            <div class="legal-actions">
+              <a class="policy-btn" href="./privacy.html">隐私政策</a>
+              <a class="policy-btn" href="./terms.html">用户协议</a>
+              <a class="policy-btn" href="./licenses.html">开源许可</a>
+            </div>
+          </div>
+        </article>
+
+        <aside class="legal-side" aria-label="本页目录">
+          <p class="legal-toc-label">本页目录</p>
+          <nav class="legal-toc" aria-label="隐私政策目录">
+            <a href="#scope">适用范围</a>
+            <a href="#contact">联系方式</a>
+            <a href="#app">应用处理方式</a>
+            <a href="#website">官网处理方式</a>
+            <a href="#sharing">共享与披露</a>
+            <a href="#retention">保存与删除</a>
+            <a href="#rights">你的权利</a>
+            <a href="#minors">未成年人</a>
+            <a href="#security">安全</a>
+            <a href="#third-party">第三方组件</a>
+            <a href="#updates">政策更新</a>
+          </nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="./" aria-label="回到帧流首页">
+          <img src="./assets/img/icon-192.png" width="40" height="40" alt="">
+          <span class="brand-name">帧流<small>FRAMEFLOW</small></span>
+        </a>
+        <p>手机，就是转码工作站。</p>
+      </div>
+      <div class="footer-links" aria-label="页脚链接">
+        <a href="./#features">核心能力</a>
+        <a href="./#gallery">真实界面</a>
+        <a href="./#download">下载</a>
+        <a href="./privacy.html">隐私政策</a>
+        <a href="./terms.html">用户协议</a>
+        <a href="./licenses.html">开源许可</a>
+        <a href="https://github.com/abcd0707/FrameFlow" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/abcd0707/FrameFlow/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+      </div>
+      <div class="footer-note">
+        <p>© 2026 帧流 FrameFlow · 项目自有代码以 <a href="https://github.com/abcd0707/FrameFlow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a> 开源；第三方组件遵循各自许可。</p>
+        <p>液态玻璃光学效果由开源的 <a href="https://github.com/VII-Cae/hyalite--liquid-glass" target="_blank" rel="noopener noreferrer">Hyalite</a>（MIT）驱动；Mochi 组件主题来自 <a href="https://github.com/feice11/mochi-compose" target="_blank" rel="noopener noreferrer">mochi-compose</a>。</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
