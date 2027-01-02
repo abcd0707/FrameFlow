@@ -19,8 +19,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.dsh.transcoder.ui.LocalUiStyle
 import com.dsh.transcoder.ui.UiStyle
+import androidx.compose.material3.LocalContentColor
 import ui.feice.mochi.material3.MochiMaterialTheme
 import ui.feice.mochi.theme.MochiMaterials
+import ui.feice.mochi.theme.LocalContentColor as MochiLocalContentColor
 import ui.feice.mochi.theme.mochiGlassMaterials
 
 // Mochi 主题的材质：经典模式保持纯色；Mochi 模式启用整套液态玻璃。
@@ -149,20 +151,28 @@ fun TranscodeTheme(
             }
         }
     }
+    val colorScheme = if (darkTheme) DarkColors else LightColors
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colorScheme,
         typography = AppTypography,
         shapes = AppShapes,
     ) {
-        // Mochi 的桥接主题始终挂载，只切换控件外观开关，避免切换风格时重建整棵界面。
-        MochiMaterialTheme(
-            useMochiControls = mochiStyle,
-            materials = if (mochiStyle) GlassMochiMaterials else SolidMochiMaterials,
+        // MaterialTheme 本身不提供 LocalContentColor，默认是黑色；Mochi 的大标题等组件
+        // 会读取它并透传给 MochiHostTheme，导致深色模式下标题仍是黑色。这里按当前配色补全。
+        CompositionLocalProvider(
+            LocalContentColor provides colorScheme.onSurface,
         ) {
-            CompositionLocalProvider(
-                LocalUiStyle provides if (mochiStyle) UiStyle.MOCHI else UiStyle.CLASSIC,
+            // Mochi 的桥接主题始终挂载，只切换控件外观开关，避免切换风格时重建整棵界面。
+            MochiMaterialTheme(
+                useMochiControls = mochiStyle,
+                materials = if (mochiStyle) GlassMochiMaterials else SolidMochiMaterials,
             ) {
-                content()
+                CompositionLocalProvider(
+                    MochiLocalContentColor provides colorScheme.onSurface,
+                    LocalUiStyle provides if (mochiStyle) UiStyle.MOCHI else UiStyle.CLASSIC,
+                ) {
+                    content()
+                }
             }
         }
     }
