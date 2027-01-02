@@ -116,6 +116,8 @@ fun ConfigureScreen(
     deviceProfile: DeviceProfile? = null,
     autoAdapt: Boolean = false,
     threads: Int = 0,
+    fullSpeed: Boolean = false,
+    onFullSpeed: (Boolean) -> Unit = {},
     onDeviceRecommend: () -> Unit = {},
     onStart: () -> Unit,
 ) {
@@ -176,6 +178,8 @@ fun ConfigureScreen(
                     profile = deviceProfile,
                     autoAdapt = autoAdapt,
                     threads = threads,
+                    fullSpeed = fullSpeed,
+                    onFullSpeed = onFullSpeed,
                     running = running,
                     onApply = onDeviceRecommend,
                 )
@@ -293,6 +297,8 @@ private fun DeviceAdviceCard(
     profile: DeviceProfile?,
     autoAdapt: Boolean,
     threads: Int,
+    fullSpeed: Boolean,
+    onFullSpeed: (Boolean) -> Unit,
     running: Boolean,
     onApply: () -> Unit,
 ) {
@@ -357,6 +363,29 @@ private fun DeviceAdviceCard(
                         "${profile.codecAdvice} · ${profile.hardwareAdvice} · 当前线程 $threads",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onPrimaryContainer.copy(alpha = 0.7f),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    Text(
+                        "全速转码（软转码）",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onPrimaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppSwitch(
+                        checked = fullSpeed,
+                        onCheckedChange = onFullSpeed,
+                        enabled = !running,
+                    )
+                }
+                if (fullSpeed) {
+                    Text(
+                        "使用 CPU 全部核心，不考虑设备性能与温控；耗电和发热会明显增加。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.error,
                     )
                 }
             }
@@ -1140,7 +1169,7 @@ private fun BitrateCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 if (settings.engine == Engine.SOFTWARE) {
-                    "软件转码可单独设置音频码率；默认 128 kbps。"
+                    "软件转码默认沿用源音频码率，也可手动指定。"
                 } else {
                     "硬件转码会直接复制原音轨，音频码率设置仅在软件转码时生效。"
                 },
@@ -1155,7 +1184,7 @@ private fun BitrateCard(
             ) {
                 audioOptions.forEach { bps ->
                     ChoiceChip(
-                        label = if (bps == 0) "默认 128k" else "${bps / 1000}k",
+                        label = if (bps == 0) "默认（源）" else "${bps / 1000}k",
                         selected = settings.audioBitrateBps == bps,
                         enabled = settings.engine == Engine.SOFTWARE,
                         onClick = { onAudioBitrate(bps) },

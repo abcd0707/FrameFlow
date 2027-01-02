@@ -368,7 +368,7 @@ private fun BatchParamsCard(
             if (options.keepAudio) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "音频码率（软件编码时生效）",
+                    "音频码率（默认沿用源音频码率，软件编码时生效）",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -379,7 +379,7 @@ private fun BatchParamsCard(
                 ) {
                     listOf(0, 96_000, 128_000, 192_000, 256_000, 320_000).forEach { bps ->
                         ChoiceChip(
-                            label = if (bps == 0) "默认 128k" else "${bps / 1000}k",
+                            label = if (bps == 0) "默认（源）" else "${bps / 1000}k",
                             selected = options.audioBitrateBps == bps,
                             enabled = !running && activeEngine == Engine.SOFTWARE,
                             onClick = { onChange(options.copy(audioBitrateBps = bps)) },

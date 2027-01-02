@@ -473,6 +473,17 @@ fun TranscodeApp() {
                                 deviceProfile = AppModel.deviceProfile,
                                 autoAdapt = AppModel.deviceSettings.autoAdapt,
                                 threads = AppModel.effectiveThreads,
+                                fullSpeed = AppModel.deviceSettings.threadMode == com.dsh.transcoder.core.DeviceThreadMode.FULL,
+                                onFullSpeed = { enabled ->
+                                    val next = AppModel.deviceSettings.copy(
+                                        threadMode = if (enabled) {
+                                            com.dsh.transcoder.core.DeviceThreadMode.FULL
+                                        } else {
+                                            com.dsh.transcoder.core.DeviceThreadMode.AUTO
+                                        },
+                                    )
+                                    AppModel.updateDeviceSettings(context, next)
+                                },
                                 onDeviceRecommend = {
                                     if (!AppModel.applyDeviceRecommendation()) {
                                         scope.launch {

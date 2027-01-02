@@ -1298,7 +1298,10 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
             p.fps,
             rotation,
             if p.keep_audio {
-                format!("保留（重新编码为 AAC/Opus {} kbps）", (p.audio_bitrate.max(128_000)) / 1000)
+                format!(
+                    "保留（重新编码为 AAC/Opus {}）",
+                    if p.audio_bitrate > 0 { format!("{} kbps", p.audio_bitrate / 1000) } else { "源音频码率".to_string() }
+                )
             } else { "移除".to_string() }
         ));
 
@@ -1346,6 +1349,7 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
         check(avcodec_open2(vdec, vcodec, null_mut()), "打开视频解码器")?;
 
         // ---------- 音频解码器 ----------
+        let mut source_audio_bitrate: i64 = 0;
         if p.keep_audio {
             let aidx = av_find_best_stream(ifmt, AVMediaType_AVMEDIA_TYPE_AUDIO, -1, -1, null_mut(), 0);
             if aidx < 0 {
@@ -1353,6 +1357,7 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
             } else {
                 let astream = *(*ifmt).streams.add(aidx as usize);
                 let apar = (*astream).codecpar;
+                source_audio_bitrate = (*apar).bit_rate;
                 let a_name = CStr::from_ptr(avcodec_get_name((*apar).codec_id))
                     .to_string_lossy()
                     .into_owned();
@@ -1527,7 +1532,15 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
                 AVSampleFormat_AV_SAMPLE_FMT_FLTP
             };
             (*aenc).sample_rate = OUT_SAMPLE_RATE;
-            (*aenc).bit_rate = if p.audio_bitrate > 0 { p.audio_bitrate } else { 128_000 };
+            let audio_bitrate = if p.audio_bitrate > 0 {
+                p.audio_bitrate
+            } else if source_audio_bitrate > 0 {
+                source_audio_bitrate.clamp(32_000, 512_000)
+            } else {
+                128_000
+            };
+            (*aenc).bit_rate = audio_bitrate;
+            hooks.log(&format!("[ffmpeg] 音频编码器={} bit_rate={}", audio_label, audio_bitrate));
             (*aenc).time_base = AVRational { num: 1, den: OUT_SAMPLE_RATE };
             (*aenc).flags |= AV_CODEC_FLAG_GLOBAL_HEADER as c_int;
             av_channel_layout_default(&mut (*aenc).ch_layout, OUT_CHANNELS);
