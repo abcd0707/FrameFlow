@@ -16,3 +16,6 @@ local.properties
 .DS_Store
 .cxx/
 .externalNativeBuild/
+
+# 本地待办清单（不公开）
+待办任务清单.md
