@@ -65,5 +65,6 @@ object NativeCodec {
         keepAudio: Boolean,
         container: String,
         threads: Int,
+        audioBitrate: Int = 0,
     ): Int
 }

@@ -108,6 +108,7 @@ fun ConfigureScreen(
     onResolution: (ResolutionOption) -> Unit,
     onBitrate: (Int) -> Unit,
     onAutoBitrate: () -> Unit,
+    onAudioBitrate: (Int) -> Unit = {},
     onKeepAudio: (Boolean) -> Unit,
     lossless: Boolean = false,
     losslessAvailable: Boolean = false,
@@ -259,7 +260,7 @@ fun ConfigureScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 Appear(320) {
-                    BitrateCard(video, settings, onBitrate, onAutoBitrate)
+                    BitrateCard(video, settings, onBitrate, onAutoBitrate, onAudioBitrate)
                 }
                 if (video.hasAudio) {
                     Spacer(Modifier.height(14.dp))
@@ -334,6 +335,14 @@ private fun DeviceAdviceCard(
                             text = "自动适配已关",
                             container = colors.surface.copy(alpha = 0.55f),
                             content = colors.onPrimaryContainer,
+                        )
+                    }
+                    if (threads >= 16 || threads >= (Runtime.getRuntime().availableProcessors() - 1)) {
+                        Spacer(Modifier.width(6.dp))
+                        TagPill(
+                            text = "全速",
+                            container = colors.error.copy(alpha = 0.18f),
+                            content = colors.error,
                         )
                     }
                 }
@@ -643,8 +652,14 @@ private fun VideoCard(video: VideoInfo, thumbnail: ImageBitmap?) {
                         )
                     }
                     TagPill(video.videoLabel)
+                    TagPill(
+                        "视频 ${if (video.bitrate > 0) formatBitrate(video.bitrate) else "码率未知"}",
+                    )
                     if (video.hasAudio) {
                         TagPill("音频 ${video.audioLabel ?: "未知"}")
+                        TagPill(
+                            "音频 ${if (video.audioBitrate > 0) formatBitrate(video.audioBitrate) else "码率未知"}",
+                        )
                     } else {
                         TagPill("无音频")
                     }
@@ -964,6 +979,7 @@ private fun BitrateCard(
     settings: SettingsState,
     onBitrate: (Int) -> Unit,
     onAutoBitrate: () -> Unit,
+    onAudioBitrate: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val bounds = AppModel.bitrateBounds(video, settings)
@@ -1113,6 +1129,39 @@ private fun BitrateCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
+        }
+        if (video.hasAudio && settings.keepAudio) {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "音频码率",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (settings.engine == Engine.SOFTWARE) {
+                    "软件转码可单独设置音频码率；默认 128 kbps。"
+                } else {
+                    "硬件转码会直接复制原音轨，音频码率设置仅在软件转码时生效。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            val audioOptions = listOf(0, 96_000, 128_000, 192_000, 256_000, 320_000)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                audioOptions.forEach { bps ->
+                    ChoiceChip(
+                        label = if (bps == 0) "默认 128k" else "${bps / 1000}k",
+                        selected = settings.audioBitrateBps == bps,
+                        enabled = settings.engine == Engine.SOFTWARE,
+                        onClick = { onAudioBitrate(bps) },
+                    )
+                }
+            }
         }
     }
 }

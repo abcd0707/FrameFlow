@@ -41,6 +41,14 @@ data class JobRequest(
     val hlsForceTranscode: Boolean = false,
     /** 软件编码线程数；0 表示交给内核自动选择 */
     val threads: Int = 0,
+    /** 音频目标码率（bps）；0 表示使用默认 128 kbps，仅软件编码时生效 */
+    val audioBitrateBps: Int = 0,
+    /** 输出文件的修改时间（ms，Unix epoch）；0 表示使用当前时间 */
+    val sourceModifiedMs: Long = 0L,
+    /** 自定义输出目录的 SAF tree URI；空表示沿用默认相册目录 */
+    val outputTreeUri: String = "",
+    /** 同名冲突策略：RENAME / OVERWRITE / SKIP */
+    val conflictPolicy: String = "RENAME",
 ) {
     /** 例：1920×1080 → H.264 · 2.8 Mbps */
     fun summaryLine(): String {

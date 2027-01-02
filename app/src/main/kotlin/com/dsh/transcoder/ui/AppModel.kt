@@ -3,10 +3,16 @@ package com.dsh.transcoder.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import com.dsh.transcoder.core.BatchCenter
+import com.dsh.transcoder.core.BatchItem
+import com.dsh.transcoder.core.BatchItemStatus
+import com.dsh.transcoder.core.BatchState
+import com.dsh.transcoder.core.ConflictPolicy
 import com.dsh.transcoder.core.EncoderSupport
 import com.dsh.transcoder.core.ContainerFormat
 import com.dsh.transcoder.core.DeviceDetector
@@ -16,6 +22,7 @@ import com.dsh.transcoder.core.DeviceSettings
 import com.dsh.transcoder.core.HlsFolder
 import com.dsh.transcoder.core.JobRequest
 import com.dsh.transcoder.core.JobKind
+import com.dsh.transcoder.core.OutputPrefs
 import com.dsh.transcoder.core.Preset
 import com.dsh.transcoder.core.ResolutionOption
 import com.dsh.transcoder.core.TargetCodec
@@ -27,7 +34,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-enum class Screen { HOME, CONFIGURE, PROGRESS, HLS_WORKBENCH, HLS_EXPORT, HISTORY, PLAYER }
+enum class Screen { HOME, CONFIGURE, PROGRESS, HLS_WORKBENCH, HLS_EXPORT, HISTORY, PLAYER, BATCH }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -42,6 +49,8 @@ data class SettingsState(
     val engine: Engine,
     val resolution: ResolutionOption,
     val bitrateBps: Int,
+    /** 音频目标码率（bps）；0 沿用软件编码默认 128 kbps */
+    val audioBitrateBps: Int = 0,
     val autoBitrate: Boolean,
     val factor: Float,
     val preset: Preset?,
@@ -50,6 +59,8 @@ data class SettingsState(
 )
 
 object AppModel {
+    /** 由界面注入 Context，用于 buildRequest 读取保存偏好与源时间戳 */
+    var errorContext: Context? = null
     var screen by mutableStateOf(Screen.HOME)
     var video by mutableStateOf<VideoInfo?>(null)
     var settings by mutableStateOf<SettingsState?>(null)
@@ -280,6 +291,93 @@ object AppModel {
 
     val effectiveThreads: Int
         get() = deviceSettings.effectiveThreads(deviceProfile)
+
+    /** 批量选择：逐个解析源信息、保留时间戳、按当前设备策略生成 JobRequest。 */
+    suspend fun prepareBatch(
+        context: Context,
+        uris: List<Uri>,
+        outputTreeUri: String,
+        conflictPolicy: ConflictPolicy,
+    ) {
+        initializeDevice(context)
+        val items = mutableListOf<BatchItem>()
+        val requests = mutableListOf<JobRequest>()
+        for (uri in uris) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            val info = runCatching { VideoProbe.probe(context, uri) }.getOrNull() ?: continue
+            val modifiedMs = querySourceModifiedMs(context, uri)
+            val default = defaultSettings(info, VideoProbe.queryEncoders())
+            val profile = deviceProfile
+            val settings = if (deviceSettings.autoAdapt && profile != null) {
+                deviceTunedSettings(info, default, profile, default.container, default.resolution)
+            } else default
+            val (w, h) = targetDims(info, settings)
+            val container = settings.container
+            val software = settings.engine == Engine.SOFTWARE
+            val choice = if (software) null else hardwareChoiceFor(info, settings.encoders, settings.codec, settings.resolution, container)
+            if (!software && choice == null) continue
+            val bitrate = settings.bitrateBps.coerceIn(bitrateBounds(info, settings))
+            val outName = VideoProbe.suggestedOutputName(
+                info,
+                settings.codec,
+                settings.resolution.shortSide,
+                container.extension,
+            )
+            val request = JobRequest(
+                inputUri = info.uri,
+                inputName = info.name,
+                inputSizeBytes = info.sizeBytes,
+                durationMs = info.durationMs,
+                sourceMime = info.videoMime,
+                sourceLabel = info.videoLabel,
+                rotation = info.rotation,
+                fps = info.fps,
+                targetMime = settings.codec.mime,
+                targetLabel = settings.codec.shortLabel,
+                containerFormat = container.ffmpegName,
+                containerLabel = container.label,
+                outputMime = container.mimeType,
+                saveLocationLabel = if (outputTreeUri.isNotBlank()) "自定义目录" else container.saveLocationLabel,
+                targetWidth = w,
+                targetHeight = h,
+                bitrate = bitrate,
+                keepAudio = settings.keepAudio,
+                outputName = outName,
+                encoderName = choice?.name ?: "",
+                encoderFps = choice?.fpsHint ?: info.fps.roundToInt().coerceIn(1, 120),
+                softwareEngine = software,
+                threads = if (software) effectiveThreads else 0,
+                audioBitrateBps = settings.audioBitrateBps,
+                sourceModifiedMs = modifiedMs,
+                outputTreeUri = outputTreeUri,
+                conflictPolicy = conflictPolicy.name,
+            )
+            items.add(
+                BatchItem(
+                    id = "${System.nanoTime()}-${items.size}",
+                    uri = uri,
+                    name = info.name,
+                    sizeBytes = info.sizeBytes,
+                    modifiedMs = modifiedMs,
+                    status = BatchItemStatus.WAITING,
+                    request = request,
+                ),
+            )
+            requests.add(request)
+        }
+        BatchCenter.state.value = BatchState(
+            running = false,
+            items = items,
+            currentIndex = -1,
+            progress = 0f,
+            finished = false,
+        )
+    }
 
     private fun cleanupHlsCache() {
         hlsCacheDir?.let { dir -> runCatching { dir.deleteRecursively() } }
@@ -596,6 +694,7 @@ object AppModel {
             factor = 1f,
             preset = Preset.COMPAT,
             keepAudio = if (info.isHls) info.hasAudio else info.hasAudio && info.audioCanCopy,
+            audioBitrateBps = 0,
             encoders = encoders,
         )
         var s = withPreset(base, info, Preset.COMPAT)
@@ -927,6 +1026,12 @@ object AppModel {
         )
     }
 
+    fun setAudioBitrate(bps: Int) {
+        if (lossless) return
+        val s = settings ?: return
+        settings = s.copy(audioBitrateBps = bps.coerceIn(0, 512_000))
+    }
+
     fun isResolutionAllowed(info: VideoInfo, option: ResolutionOption): Boolean =
         option == ResolutionOption.ORIGINAL || option.shortSide <= info.shortSide
 
@@ -974,7 +1079,8 @@ object AppModel {
         return raw.coerceIn(bitrateBoundsFor(info, encoders, codec, res, engine, container))
     }
 
-    fun buildRequest(): JobRequest? {
+    fun buildRequest(appContext: Context? = null): JobRequest? {
+        val ctx = appContext ?: errorContext ?: return null
         val info = video ?: return null
         val s = settings ?: return null
         if (lossless) {
@@ -1051,8 +1157,19 @@ object AppModel {
             encoderFps = choice?.fpsHint ?: info.fps.roundToInt().coerceIn(1, 120),
             softwareEngine = software,
             threads = if (software) effectiveThreads else 0,
+            audioBitrateBps = s.audioBitrateBps,
+            sourceModifiedMs = querySourceModifiedMs(ctx, info.uri),
+            outputTreeUri = OutputPrefs.customTreeUri(ctx),
+            conflictPolicy = OutputPrefs.conflictPolicy(ctx),
         )
     }
+
+    fun querySourceModifiedMs(context: Context, uri: Uri): Long = runCatching {
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+            if (idx >= 0 && c.moveToFirst()) c.getLong(idx) * 1000L else 0L
+        }
+    }.getOrDefault(0L) ?: 0L
 
     private fun roundBitrate(bps: Int): Int = ((bps + 50_000) / 100_000) * 100_000
 

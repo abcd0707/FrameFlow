@@ -1287,6 +1287,7 @@ pub extern "system" fn Java_com_dsh_transcoder_core_NativeCodec_startSoftware(
     keep_audio: jboolean,
     container: JString,
     threads: jint,
+    audio_bitrate: jint,
 ) -> jint {
     if RUNNING.swap(true, Ordering::SeqCst) {
         set_error("已有一个转码任务在运行");
@@ -1318,6 +1319,7 @@ pub extern "system" fn Java_com_dsh_transcoder_core_NativeCodec_startSoftware(
                 duration_us,
                 container: &container,
                 threads,
+                audio_bitrate: audio_bitrate as i64,
             };
             match catch_unwind(AssertUnwindSafe(|| {
                 softcore::transcode(&params, &SoftwareHooks)

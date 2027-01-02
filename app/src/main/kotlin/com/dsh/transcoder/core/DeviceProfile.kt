@@ -12,7 +12,7 @@ enum class DeviceTier(val label: String) {
     LOW("省电"),
 }
 
-enum class DeviceThreadMode { AUTO, MANUAL }
+enum class DeviceThreadMode { AUTO, MANUAL, FULL }
 
 enum class DeviceResolutionPolicy(val label: String) {
     AUTO("自动"),
@@ -56,15 +56,20 @@ data class DeviceSettings(
         return cores.coerceIn(1, 16)
     }
 
+    /** 全速模式使用的 CPU 全部逻辑核心数，不套设备档位与 16 线程封顶。 */
+    fun fullThreads(profile: DeviceProfile?): Int =
+        (profile?.cpuCores ?: Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
+
     fun effectiveThreads(profile: DeviceProfile?): Int {
-        val maxThreads = maxThreads(profile)
         return when (threadMode) {
             DeviceThreadMode.AUTO -> {
+                val maxThreads = maxThreads(profile)
                 val cores = profile?.cpuCores ?: Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
                 val tier = profile?.tier ?: deviceTierFor(cores, 0L)
                 recommendedThreadsFor(cores, tier).coerceIn(1, maxThreads)
             }
-            DeviceThreadMode.MANUAL -> manualThreads.coerceIn(1, maxThreads)
+            DeviceThreadMode.MANUAL -> manualThreads.coerceIn(1, maxThreads(profile))
+            DeviceThreadMode.FULL -> fullThreads(profile)
         }
     }
 

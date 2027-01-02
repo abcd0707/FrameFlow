@@ -67,6 +67,8 @@ pub struct SoftParams<'a> {
     pub container: &'a str,
     /// 视频编码线程数；0 表示交给编码器/FFmpeg 自动决定
     pub threads: i32,
+    /// 音频目标码率（bps）；0 表示使用默认 128 kbps
+    pub audio_bitrate: i64,
 }
 
 #[derive(Debug)]
@@ -1295,7 +1297,9 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
             p.bitrate,
             p.fps,
             rotation,
-            if p.keep_audio { "保留（重新编码为 AAC/Opus 128k）" } else { "移除" }
+            if p.keep_audio {
+                format!("保留（重新编码为 AAC/Opus {} kbps）", (p.audio_bitrate.max(128_000)) / 1000)
+            } else { "移除".to_string() }
         ));
 
         let input_c = cstring(p.input, "输入路径")?;
@@ -1523,7 +1527,7 @@ pub fn transcode(p: &SoftParams, hooks: &dyn Hooks) -> Result<(), SoftError> {
                 AVSampleFormat_AV_SAMPLE_FMT_FLTP
             };
             (*aenc).sample_rate = OUT_SAMPLE_RATE;
-            (*aenc).bit_rate = 128_000;
+            (*aenc).bit_rate = if p.audio_bitrate > 0 { p.audio_bitrate } else { 128_000 };
             (*aenc).time_base = AVRational { num: 1, den: OUT_SAMPLE_RATE };
             (*aenc).flags |= AV_CODEC_FLAG_GLOBAL_HEADER as c_int;
             av_channel_layout_default(&mut (*aenc).ch_layout, OUT_CHANNELS);

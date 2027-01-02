@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,6 +84,7 @@ fun HomeScreen(
     onPickVideo: () -> Unit,
     onOpenHlsWorkbench: () -> Unit,
     onOpenLossless: () -> Unit,
+    onOpenBatch: () -> Unit = {},
     onOpenHistory: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -111,6 +113,7 @@ fun HomeScreen(
                 onPickVideo = onPickVideo,
                 onOpenHlsWorkbench = onOpenHlsWorkbench,
                 onOpenLossless = onOpenLossless,
+                onOpenBatch = onOpenBatch,
                 onOpenHistory = onOpenHistory,
                 onOpenProgress = onOpenProgress,
                 resumeVideoName = resumeVideoName,
@@ -172,6 +175,7 @@ fun HomeScreen(
                     onPickVideo = onPickVideo,
                     onOpenHlsWorkbench = onOpenHlsWorkbench,
                     onOpenLossless = onOpenLossless,
+                    onOpenBatch = onOpenBatch,
                     onOpenHistory = onOpenHistory,
                     onOpenProgress = onOpenProgress,
                     resumeVideoName = resumeVideoName,
@@ -190,6 +194,7 @@ private fun HomeBody(
     onPickVideo: () -> Unit,
     onOpenHlsWorkbench: () -> Unit,
     onOpenLossless: () -> Unit,
+    onOpenBatch: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenProgress: () -> Unit,
     resumeVideoName: String?,
@@ -215,6 +220,16 @@ private fun HomeBody(
                 subtitle = "MP4 / MKV / WebM 只换封装，不重新编码",
                 enabled = !running && !probing,
                 onClick = onOpenLossless,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Appear(90) {
+            ToolEntryCard(
+                icon = Icons.Rounded.ViewModule,
+                title = "批量压缩",
+                subtitle = "一次选择多个视频，串行压缩并保留时间戳",
+                enabled = !running && !probing,
+                onClick = onOpenBatch,
             )
         }
         Spacer(Modifier.height(10.dp))

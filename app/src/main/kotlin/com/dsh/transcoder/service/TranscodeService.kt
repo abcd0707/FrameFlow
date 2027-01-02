@@ -21,11 +21,13 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.DocumentsContract
 import android.system.Os
 import com.dsh.transcoder.MainActivity
 import com.dsh.transcoder.R
 import com.dsh.transcoder.core.JobRequest
 import com.dsh.transcoder.core.JobKind
+import com.dsh.transcoder.core.BatchCenter
 import com.dsh.transcoder.core.NativeCodec
 import com.dsh.transcoder.core.Phase
 import com.dsh.transcoder.core.TranscodeCenter
@@ -33,6 +35,8 @@ import com.dsh.transcoder.core.TranscodeState
 import com.dsh.transcoder.core.HlsExporter
 import com.dsh.transcoder.core.HistoryStore
 import com.dsh.transcoder.core.OutputRecord
+import com.dsh.transcoder.core.OutputPrefs
+import com.dsh.transcoder.core.ConflictPolicy
 import com.dsh.transcoder.core.formatBytes
 import com.dsh.transcoder.core.formatDuration
 import kotlinx.coroutines.CancellationException
@@ -44,6 +48,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -54,6 +59,8 @@ class TranscodeService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
+    private var batchMode = false
+    private var batchPrefix: String = ""
     private var wakeLock: PowerManager.WakeLock? = null
     private val notificationManager by lazy {
         getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -69,11 +76,12 @@ class TranscodeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                if (job?.isActive == true) return START_NOT_STICKY
+                batchMode = false
                 val request = requestFromIntent(intent) ?: run {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                if (job?.isActive == true) return START_NOT_STICKY
                 startForegroundWithProgress(request)
                 TranscodeCenter.state.value = TranscodeState(
                     phase = Phase.RUNNING,
@@ -82,8 +90,20 @@ class TranscodeService : Service() {
                 )
                 job = scope.launch { runJob(request) }
             }
+            ACTION_START_BATCH -> {
+                if (job?.isActive == true) return START_NOT_STICKY
+                val requests = BatchCenter.pendingRequests
+                BatchCenter.pendingRequests = emptyList()
+                if (requests.isEmpty()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                batchMode = true
+                BatchCenter.batchCancelling = false
+                job = scope.launch { runBatch(requests) }
+            }
             ACTION_CANCEL -> {
-                TranscodeCenter.cancel()
+                if (batchMode) BatchCenter.cancelBatch() else TranscodeCenter.cancel()
                 updateProgressNotification(
                     TranscodeCenter.state.value.progress,
                     null,
@@ -158,6 +178,7 @@ class TranscodeService : Service() {
         }
 
         var outputUri: Uri? = null
+        var customOutputDocument: Uri? = null
         var inputPfd: ParcelFileDescriptor? = null
         var outputPfd: ParcelFileDescriptor? = null
         var poller: Job? = null
@@ -170,9 +191,41 @@ class TranscodeService : Service() {
                 runHlsExport(request, startedAt, ::k, ::fullLog)
                 return
             }
-            val pendingUri = createPendingOutput(request.outputName, request.outputMime)
+            var pendingUri: Uri? = null
+            var skipExisting = false
+            val policy = runCatching {
+                ConflictPolicy.valueOf(request.conflictPolicy)
+            }.getOrDefault(ConflictPolicy.RENAME)
+            if (request.outputTreeUri.isNotBlank() && OutputPrefs.treeAvailable(this, request.outputTreeUri)) {
+                val (uri, existing) = createCustomPendingOutput(request, policy)
+                if (existing) {
+                    skipExisting = true
+                    k("目标目录已存在同名文件，按策略跳过：${request.outputName}")
+                } else {
+                    pendingUri = uri
+                    customOutputDocument = uri
+                }
+            } else {
+                pendingUri = createPendingOutput(request.outputName, request.outputMime)
+            }
             outputUri = pendingUri
-            k("已创建相册输出条目：$pendingUri")
+            k("已创建输出条目：$pendingUri")
+            if (skipExisting) {
+                TranscodeCenter.state.value = TranscodeCenter.state.value.copy(
+                    phase = Phase.SUCCESS,
+                    request = request,
+                    progress = 1f,
+                    elapsedMs = 0L,
+                    etaSeconds = 0L,
+                    cancelling = false,
+                    error = null,
+                    outputName = request.outputName,
+                    outputSize = 0L,
+                    log = fullLog(),
+                )
+                return
+            }
+            val finalOutputUri = pendingUri ?: throw IOException("无法在保存目录创建文件")
 
             if (request.kind == JobKind.REMUX) {
                 val jobToken = System.nanoTime()
@@ -229,7 +282,7 @@ class TranscodeService : Service() {
                                 producedSize = outFile.length()
                                 k("复制无损输出到相册：$producedSize 字节")
                                 withContext(Dispatchers.IO) {
-                                    contentResolver.openOutputStream(pendingUri, "w")?.use { out ->
+                                    contentResolver.openOutputStream(finalOutputUri, "w")?.use { out ->
                                         outFile.inputStream().use { it.copyTo(out, 1 shl 20) }
                                     } ?: throw IOException("无法打开相册输出文件")
                                 }
@@ -301,6 +354,7 @@ class TranscodeService : Service() {
                                 keepAudio = request.keepAudio,
                                 container = request.containerFormat,
                                 threads = request.threads,
+                                audioBitrate = request.audioBitrateBps,
                             )
                         }
                         k("Rust 软件内核返回码=$resultCode")
@@ -313,7 +367,7 @@ class TranscodeService : Service() {
                                 producedSize = outFile.length()
                                 k("复制软件输出到相册：$producedSize 字节")
                                 withContext(Dispatchers.IO) {
-                                    contentResolver.openOutputStream(pendingUri, "w")?.use { out ->
+                                    contentResolver.openOutputStream(finalOutputUri, "w")?.use { out ->
                                         outFile.inputStream().use { it.copyTo(out, 1 shl 20) }
                                     } ?: throw IOException("无法打开相册输出文件")
                                 }
@@ -332,8 +386,8 @@ class TranscodeService : Service() {
             } else {
                 inputPfd = contentResolver.openFileDescriptor(request.inputUri, "r")
                     ?: throw IOException("无法打开输入视频")
-                outputPfd = contentResolver.openFileDescriptor(pendingUri, "rw")
-                    ?: contentResolver.openFileDescriptor(pendingUri, "w")
+                outputPfd = contentResolver.openFileDescriptor(finalOutputUri, "rw")
+                    ?: contentResolver.openFileDescriptor(finalOutputUri, "w")
                     ?: throw IOException("无法在相册目录创建输出文件")
                 val statSize = inputPfd.statSize
                 val osSize = runCatching { Os.fstat(inputPfd.fileDescriptor).st_size }.getOrDefault(0L)
@@ -375,17 +429,32 @@ class TranscodeService : Service() {
                 outputPfd = null
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
+                    if (request.sourceModifiedMs > 0L) {
+                        put(MediaStore.MediaColumns.DATE_MODIFIED, request.sourceModifiedMs / 1000L)
+                    }
                 }
-                runCatching { contentResolver.update(pendingUri, values, null, null) }
-                val actualName = queryDisplayName(pendingUri) ?: request.outputName
-                val size = querySize(pendingUri).takeIf { it > 0 } ?: producedSize
+                runCatching { contentResolver.update(finalOutputUri, values, null, null) }
+                if (customOutputDocument != null && request.sourceModifiedMs > 0L) {
+                    runCatching {
+                        contentResolver.update(
+                            customOutputDocument!!,
+                            ContentValues().apply {
+                                put(MediaStore.MediaColumns.DATE_MODIFIED, request.sourceModifiedMs / 1000L)
+                            },
+                            null,
+                            null,
+                        )
+                    }
+                }
+                val actualName = queryDisplayName(finalOutputUri) ?: request.outputName
+                val size = querySize(finalOutputUri).takeIf { it > 0 } ?: producedSize
                 TranscodeCenter.state.value = TranscodeCenter.state.value.copy(
                     phase = Phase.SUCCESS,
                     progress = 1f,
                     elapsedMs = elapsedMs,
                     etaSeconds = 0L,
                     cancelling = false,
-                    outputUri = pendingUri,
+                    outputUri = finalOutputUri,
                     outputName = actualName,
                     outputSize = size,
                     error = null,
@@ -403,7 +472,7 @@ class TranscodeService : Service() {
                             id = "${System.currentTimeMillis()}-${System.nanoTime()}",
                             name = actualName,
                             locationLabel = request.saveLocationLabel,
-                            uri = pendingUri.toString(),
+                            uri = finalOutputUri.toString(),
                             mime = request.outputMime,
                             sizeBytes = size,
                             timestampMs = System.currentTimeMillis(),
@@ -414,7 +483,7 @@ class TranscodeService : Service() {
                 }
                 outputUri = null
             } else if (resultCode == 2) {
-                cleanupOutput(pendingUri, inputPfd, outputPfd)
+                cleanupOutput(finalOutputUri, inputPfd, outputPfd)
                 outputUri = null
                 inputPfd = null
                 outputPfd = null
@@ -427,7 +496,7 @@ class TranscodeService : Service() {
             } else {
                 val message = failureMessage ?: NativeCodec.lastError() ?: "转码失败"
                 k("失败信息：$message")
-                cleanupOutput(pendingUri, inputPfd, outputPfd)
+                cleanupOutput(finalOutputUri, inputPfd, outputPfd)
                 outputUri = null
                 inputPfd = null
                 outputPfd = null
@@ -458,9 +527,140 @@ class TranscodeService : Service() {
             runCatching { inputPfd?.close() }
             runCatching { outputPfd?.close() }
             releaseWakeLock()
+            if (!batchMode) {
+                stopForegroundCompat()
+                stopSelf()
+            }
+        }
+    }
+
+    /** 串行执行批次：逐条复用 runJob，单条失败不中断，完成后写批次汇总通知。 */
+    private suspend fun runBatch(requests: List<JobRequest>) {
+        acquireWakeLock()
+        val items = BatchCenter.state.value.items.toMutableList()
+        val total = requests.size
+        var success = 0
+        var failed = 0
+        var canceled = 0
+        val touchedIds = mutableSetOf<String>()
+        BatchCenter.state.value = BatchCenter.state.value.copy(running = true, finished = false)
+        try {
+            for ((index, request) in requests.withIndex()) {
+                if (BatchCenter.batchCancelling) break
+                val req = request.copy(outputName = uniqueBatchName(request.outputName, touchedIds))
+                val itemIndex = items.indexOfFirst { it.name == request.inputName && it.status == com.dsh.transcoder.core.BatchItemStatus.WAITING }
+                val itemId = if (itemIndex >= 0) items[itemIndex].id else "${index}-${request.inputName}"
+                touchedIds.add(itemId)
+                fun updateItem(
+                    status: com.dsh.transcoder.core.BatchItemStatus,
+                    error: String? = null,
+                    outputName: String? = null,
+                ) {
+                    val idx = items.indexOfFirst { it.id == itemId }
+                    if (idx >= 0) {
+                        items[idx] = items[idx].copy(status = status, error = error, outputName = outputName)
+                        BatchCenter.state.value = BatchCenter.state.value.copy(
+                            items = items.toList(),
+                            currentIndex = index,
+                            progress = 0f,
+                        )
+                    }
+                }
+                fun updateProgress(p: Float) {
+                    val idx = items.indexOfFirst { it.id == itemId }
+                    if (idx >= 0) {
+                        BatchCenter.state.value = BatchCenter.state.value.copy(
+                            currentIndex = index,
+                            progress = p.coerceIn(0f, 1f),
+                        )
+                    }
+                }
+                updateItem(com.dsh.transcoder.core.BatchItemStatus.RUNNING)
+                BatchCenter.state.value = BatchCenter.state.value.copy(running = true, currentIndex = index)
+                startForegroundWithProgress(req, "${index + 1}/$total")
+                TranscodeCenter.state.value = TranscodeState(
+                    phase = Phase.RUNNING,
+                    request = req,
+                    summary = req.summaryLine(),
+                )
+                val progressObserver = scope.launch {
+                    TranscodeCenter.state.collectLatest { s ->
+                        if (s.phase == Phase.RUNNING) {
+                            updateProgress(s.progress)
+                            notifyBatchProgress(s.progress, s.etaSeconds, req.outputName, s.cancelling)
+                        }
+                    }
+                }
+                try {
+                    runJob(req)
+                } finally {
+                    progressObserver.cancel()
+                }
+                when (TranscodeCenter.state.value.phase) {
+                    Phase.SUCCESS -> {
+                        success++
+                        updateItem(
+                            com.dsh.transcoder.core.BatchItemStatus.SUCCESS,
+                            outputName = TranscodeCenter.state.value.outputName,
+                        )
+                    }
+                    Phase.FAILED -> {
+                        failed++
+                        updateItem(
+                            com.dsh.transcoder.core.BatchItemStatus.FAILED,
+                            error = TranscodeCenter.state.value.error,
+                        )
+                    }
+                    else -> {
+                        canceled++
+                        updateItem(com.dsh.transcoder.core.BatchItemStatus.CANCELED)
+                    }
+                }
+                TranscodeCenter.reset()
+            }
+            batchPrefix = ""
+        } finally {
+            val allDone = !BatchCenter.batchCancelling
+            if (allDone) {
+                items.forEachIndexed { i, item ->
+                    if (item.status == com.dsh.transcoder.core.BatchItemStatus.WAITING) {
+                        items[i] = item.copy(status = com.dsh.transcoder.core.BatchItemStatus.SKIPPED)
+                    }
+                }
+            }
+            BatchCenter.state.value = BatchCenter.state.value.copy(
+                running = false,
+                items = items.toList(),
+                currentIndex = -1,
+                progress = 0f,
+                finished = true,
+            )
+            notifyDone(
+                "批量处理完成",
+                -1L,
+                title = if (failed == 0 && canceled == 0) {
+                    "批量处理完成 · 成功 $success/$total"
+                } else {
+                    "批量处理结束 · 成功 $success · 失败 $failed · 取消 $canceled"
+                },
+            )
+            releaseWakeLock()
             stopForegroundCompat()
+            batchMode = false
             stopSelf()
         }
+    }
+
+    private fun uniqueBatchName(base: String, used: MutableSet<String>): String {
+        if (used.isEmpty()) return base
+        val (stem, ext) = OutputPrefs.splitName(base)
+        var candidate = base
+        var index = 2
+        while (used.contains(candidate) || used.any { it == candidate }) {
+            candidate = "${stem}_$index$ext"
+            index++
+        }
+        return candidate
     }
 
     /** MP4 → m3u8：复用 ProgressScreen 的进度与通知，完成后保存到下载目录。 */
@@ -683,6 +883,73 @@ class TranscodeService : Service() {
             ?: throw IOException("无法在保存目录创建文件")
     }
 
+    /**
+     * 自定义 SAF 目录输出：按冲突策略返回（Uri, 是否跳过）。
+     * OVERWRITE 会先删除同名文档再创建；RENAME 自动追加 _2/_3；SKIP 直接跳过。
+     */
+    private fun createCustomPendingOutput(
+        request: JobRequest,
+        policy: ConflictPolicy,
+    ): Pair<Uri, Boolean> {
+        val treeUri = Uri.parse(request.outputTreeUri)
+        val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val dirUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+        val (base, ext) = OutputPrefs.splitName(request.outputName)
+        var candidate = request.outputName
+        var index = 2
+        while (true) {
+            val existing = findChildDocument(dirUri, candidate)
+            if (existing == null) break
+            when (policy) {
+                ConflictPolicy.SKIP -> return existing to true
+                ConflictPolicy.OVERWRITE -> {
+                    runCatching { DocumentsContract.deleteDocument(contentResolver, existing) }
+                    break
+                }
+                ConflictPolicy.RENAME -> {
+                    candidate = "${base}_$index$ext"
+                    index++
+                }
+            }
+        }
+        val values = ContentValues().apply {
+            put(DocumentsContract.Document.COLUMN_DISPLAY_NAME, candidate)
+            put(DocumentsContract.Document.COLUMN_MIME_TYPE, request.outputMime)
+        }
+        val created = DocumentsContract.createDocument(contentResolver, dirUri, request.outputMime, candidate)
+            ?: throw IOException("无法在自定义目录创建文件：$candidate")
+        return created to false
+    }
+
+    private fun findChildDocument(dirUri: Uri, name: String): Uri? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            dirUri,
+            DocumentsContract.getDocumentId(dirUri),
+        )
+        return contentResolver.query(
+            childrenUri,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            ),
+            null,
+            null,
+            null,
+        )?.use { c ->
+            val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            while (c.moveToNext()) {
+                if (nameIdx >= 0 && idIdx >= 0 && c.getString(nameIdx) == name) {
+                    return DocumentsContract.buildDocumentUriUsingTree(
+                        dirUri,
+                        c.getString(idIdx),
+                    )
+                }
+            }
+            null
+        }
+    }
+
     /** AV1 失败时用 Java MediaCodec 做一组 configure 探测，把结果写进错误日志。 */
     private fun diagnoseCodec(request: JobRequest): String {
         val sb = StringBuilder()
@@ -835,6 +1102,8 @@ class TranscodeService : Service() {
             .setSmallIcon(R.drawable.ic_stat_transcode)
             .setContentTitle(
                 when {
+                    batchPrefix.isNotEmpty() && cancelling -> "正在取消批量处理"
+                    batchPrefix.isNotEmpty() -> "批量处理中 · $batchPrefix"
                     cancelling && hls -> "正在取消转换"
                     cancelling -> "正在取消转码"
                     hls -> "正在转换"
@@ -856,7 +1125,8 @@ class TranscodeService : Service() {
             .build()
     }
 
-    private fun startForegroundWithProgress(request: JobRequest) {
+    private fun startForegroundWithProgress(request: JobRequest, prefix: String = "") {
+        batchPrefix = prefix
         val notification = progressNotification(
             0f,
             null,
@@ -870,6 +1140,16 @@ class TranscodeService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         }
         startForeground(NOTIF_PROGRESS_ID, notification, type)
+    }
+
+    private fun notifyBatchProgress(progress: Float, etaSeconds: Long?, name: String, cancelling: Boolean) {
+        if (batchPrefix.isEmpty()) return
+        runCatching {
+            notificationManager.notify(
+                NOTIF_PROGRESS_ID,
+                progressNotification(progress, etaSeconds, name, cancelling, hls = false),
+            )
+        }
     }
 
     private fun updateProgressNotification(
@@ -899,7 +1179,7 @@ class TranscodeService : Service() {
         val notification = Notification.Builder(this, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_transcode)
             .setContentTitle(title)
-            .setContentText("$name · ${formatBytes(size)}")
+            .setContentText(if (size < 0) name else "$name · ${formatBytes(size)}")
             .setAutoCancel(true)
             .setContentIntent(contentIntent())
             .build()
@@ -908,6 +1188,7 @@ class TranscodeService : Service() {
 
     companion object {
         const val ACTION_START = "com.dsh.transcoder.action.START"
+        const val ACTION_START_BATCH = "com.dsh.transcoder.action.START_BATCH"
         const val ACTION_CANCEL = "com.dsh.transcoder.action.CANCEL"
         private const val CHANNEL_PROGRESS = "transcode_progress"
         private const val CHANNEL_DONE = "transcode_done"
@@ -941,6 +1222,10 @@ class TranscodeService : Service() {
         private const val E_HLS_SEGMENT = "hls_segment_seconds"
         private const val E_HLS_FORCE = "hls_force_transcode"
         private const val E_THREADS = "threads"
+        private const val E_AUDIO_BITRATE = "audio_bitrate"
+        private const val E_SOURCE_MODIFIED = "source_modified_ms"
+        private const val E_OUTPUT_TREE = "output_tree_uri"
+        private const val E_CONFLICT_POLICY = "conflict_policy"
 
         fun start(context: Context, request: JobRequest) {
             val intent = Intent(context, TranscodeService::class.java).setAction(ACTION_START)
@@ -971,6 +1256,10 @@ class TranscodeService : Service() {
             intent.putExtra(E_HLS_SEGMENT, request.hlsSegmentSeconds)
             intent.putExtra(E_HLS_FORCE, request.hlsForceTranscode)
             intent.putExtra(E_THREADS, request.threads)
+            intent.putExtra(E_AUDIO_BITRATE, request.audioBitrateBps)
+            intent.putExtra(E_SOURCE_MODIFIED, request.sourceModifiedMs)
+            intent.putExtra(E_OUTPUT_TREE, request.outputTreeUri)
+            intent.putExtra(E_CONFLICT_POLICY, request.conflictPolicy)
             context.startForegroundService(intent)
             TranscodeCenter.lastRequest = request
             TranscodeCenter.state.value = TranscodeState(
@@ -978,6 +1267,13 @@ class TranscodeService : Service() {
                 request = request,
                 summary = request.summaryLine(),
             )
+        }
+
+        fun startBatch(context: Context, requests: List<JobRequest>) {
+            if (requests.isEmpty()) return
+            BatchCenter.pendingRequests = requests
+            val intent = Intent(context, TranscodeService::class.java).setAction(ACTION_START_BATCH)
+            context.startForegroundService(intent)
         }
 
         private fun requestFromIntent(intent: Intent): JobRequest? {
@@ -1013,6 +1309,10 @@ class TranscodeService : Service() {
                 hlsSegmentSeconds = intent.getIntExtra(E_HLS_SEGMENT, 4),
                 hlsForceTranscode = intent.getBooleanExtra(E_HLS_FORCE, false),
                 threads = intent.getIntExtra(E_THREADS, 0),
+                audioBitrateBps = intent.getIntExtra(E_AUDIO_BITRATE, 0),
+                sourceModifiedMs = intent.getLongExtra(E_SOURCE_MODIFIED, 0L),
+                outputTreeUri = intent.getStringExtra(E_OUTPUT_TREE) ?: "",
+                conflictPolicy = intent.getStringExtra(E_CONFLICT_POLICY) ?: "RENAME",
             )
         }
     }

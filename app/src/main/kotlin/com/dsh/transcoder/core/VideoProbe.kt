@@ -242,6 +242,8 @@ data class VideoInfo(
     val videoLabel: String,
     val audioMime: String?,
     val audioLabel: String?,
+    /** 源音频轨码率（bps）；0 表示探测不到 */
+    val audioBitrate: Int = 0,
     val fps: Float,
     val bitrate: Int,
     /** 来自 m3u8 文件夹，本地输入是已拼接好的分片文件 */
@@ -287,6 +289,7 @@ object VideoProbe {
 
         var videoMime: String? = null
         var audioMime: String? = null
+        var audioBitrate = 0
         var width = 0
         var height = 0
         var rotation = 0
@@ -312,6 +315,7 @@ object VideoProbe {
                     bitrate = fmtInt(format, MediaFormat.KEY_BIT_RATE) ?: 0
                 } else if (mime.startsWith("audio/") && audioMime == null) {
                     audioMime = mime
+                    audioBitrate = fmtInt(format, MediaFormat.KEY_BIT_RATE) ?: 0
                 }
             }
         } finally {
@@ -359,6 +363,7 @@ object VideoProbe {
             videoLabel = videoCodecLabel(mime),
             audioMime = audioMime,
             audioLabel = audioCodecLabel(audioMime),
+            audioBitrate = audioBitrate,
             fps = fps,
             bitrate = bitrate,
         )

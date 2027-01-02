@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
@@ -87,7 +88,11 @@ import com.dsh.transcoder.core.JobKind
 import com.dsh.transcoder.core.DeviceProfile
 import com.dsh.transcoder.core.DeviceResolutionPolicy
 import com.dsh.transcoder.core.DeviceSettings
+import com.dsh.transcoder.core.ConflictPolicy
+import com.dsh.transcoder.core.OutputPrefs
 import com.dsh.transcoder.core.DeviceThreadMode
+import com.dsh.transcoder.core.BatchCenter
+import com.dsh.transcoder.core.BatchItemStatus
 import com.dsh.transcoder.core.Phase
 import com.dsh.transcoder.core.TranscodeCenter
 import com.dsh.transcoder.service.TranscodeService
@@ -138,7 +143,15 @@ fun TranscodeApp() {
         val mochiToastState = rememberMochiToastState()
         val scope = rememberCoroutineScope()
         var pendingJob by remember { mutableStateOf<JobRequest?>(null) }
+        var pendingBatch by remember { mutableStateOf<List<JobRequest>?>(null) }
         var showSettings by remember { mutableStateOf(false) }
+        var outputTreeUri by remember { mutableStateOf(OutputPrefs.customTreeUri(context)) }
+        var conflictPolicy by remember {
+            mutableStateOf(
+                runCatching { ConflictPolicy.valueOf(OutputPrefs.conflictPolicy(context)) }
+                    .getOrDefault(ConflictPolicy.RENAME),
+            )
+        }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         // 设置面板只停留在玻璃档（半屏）；内容在面板内滚动，避免拉到全屏后被 MochiSheet 切成不透明底。
         val settingsSheetState = rememberMochiSheetState(
@@ -146,6 +159,7 @@ fun TranscodeApp() {
             initial = MochiSheetDetent.Medium,
         )
         LaunchedEffect(Unit) { AppModel.initializeDevice(context) }
+        LaunchedEffect(Unit) { AppModel.errorContext = context.applicationContext }
         LaunchedEffect(showSettings, useMochiTheme) {
             if (useMochiTheme) {
                 if (showSettings) settingsSheetState.show() else settingsSheetState.hide()
@@ -226,11 +240,60 @@ fun TranscodeApp() {
             }
         }
 
+        val outputFolderPicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
+        ) { uri ->
+            if (uri != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                }
+                OutputPrefs.setCustomTreeUri(context, uri.toString())
+                outputTreeUri = uri.toString()
+                scope.launch { showMessage("已设置自定义保存目录") }
+            }
+        }
+
+        val batchPicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            if (uris.isNotEmpty()) {
+                scope.launch {
+                    val existing = BatchCenter.state.value.items.mapNotNull { it.request }
+                    AppModel.prepareBatch(context, uris, outputTreeUri, conflictPolicy)
+                    if (existing.isNotEmpty() && !BatchCenter.state.value.finished) {
+                        val merged = existing + BatchCenter.state.value.items.mapNotNull { it.request }
+                        val mergedItems = existing.mapIndexed { i, r ->
+                            com.dsh.transcoder.core.BatchItem(
+                                id = "prev-$i",
+                                uri = r.inputUri,
+                                name = r.inputName,
+                                sizeBytes = r.inputSizeBytes,
+                                modifiedMs = r.sourceModifiedMs,
+                                status = BatchItemStatus.WAITING,
+                                request = r,
+                            )
+                        } + BatchCenter.state.value.items
+                        BatchCenter.state.value = BatchCenter.state.value.copy(
+                            items = mergedItems,
+                            finished = false,
+                        )
+                        BatchCenter.pendingRequests = merged
+                    }
+                    AppModel.screen = Screen.BATCH
+                }
+            }
+        }
+
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) { _ ->
             pendingJob?.let { launchJob(it) }
+            pendingBatch?.let { TranscodeService.startBatch(context, it) }
             pendingJob = null
+            pendingBatch = null
         }
 
         fun startWithPermission(request: JobRequest?) {
@@ -298,6 +361,9 @@ fun TranscodeApp() {
         BackHandler(enabled = AppModel.screen == Screen.HISTORY) {
             AppModel.screen = Screen.HOME
         }
+        BackHandler(enabled = AppModel.screen == Screen.BATCH) {
+            if (!BatchCenter.state.value.running) AppModel.screen = Screen.HOME
+        }
         BackHandler(enabled = AppModel.screen == Screen.PLAYER) {
             AppModel.screen = Screen.HLS_WORKBENCH
         }
@@ -356,6 +422,14 @@ fun TranscodeApp() {
                                 losslessPicker.launch(arrayOf("video/*"))
                             }
                         },
+                        onOpenBatch = {
+                            if (TranscodeCenter.state.value.phase != Phase.RUNNING &&
+                                !AppModel.probing && !AppModel.probingMp4 &&
+                                !BatchCenter.state.value.running
+                            ) {
+                                batchPicker.launch(arrayOf("video/*"))
+                            }
+                        },
                         onOpenHistory = { AppModel.screen = Screen.HISTORY },
                         onOpenProgress = { AppModel.screen = Screen.PROGRESS },
                         onOpenSettings = { showSettings = true },
@@ -392,6 +466,7 @@ fun TranscodeApp() {
                                 onResolution = AppModel::setResolution,
                                 onBitrate = AppModel::setBitrate,
                                 onAutoBitrate = AppModel::enableAutoBitrate,
+                                onAudioBitrate = AppModel::setAudioBitrate,
                                 onKeepAudio = AppModel::setKeepAudio,
                                 lossless = AppModel.lossless,
                                 losslessAvailable = AppModel.losslessAvailable(video),
@@ -465,6 +540,47 @@ fun TranscodeApp() {
                     }
 
                     Screen.HISTORY -> HistoryScreen(onBack = { AppModel.screen = Screen.HOME })
+                    Screen.BATCH -> BatchScreen(
+                        customTreeUri = outputTreeUri,
+                        conflictPolicy = conflictPolicy,
+                        onPickMore = { batchPicker.launch(arrayOf("video/*")) },
+                        onPickOutputFolder = { outputFolderPicker.launch(null) },
+                        onClearOutputFolder = {
+                            OutputPrefs.setCustomTreeUri(context, "")
+                            outputTreeUri = ""
+                        },
+                        onConflictPolicy = { policy ->
+                            OutputPrefs.setConflictPolicy(context, policy)
+                            conflictPolicy = policy
+                        },
+                        onStart = {
+                            val snapshot = BatchCenter.state.value
+                            val requests = snapshot.items.mapNotNull { it.request }
+                            if (snapshot.finished) {
+                                BatchCenter.state.value = snapshot.copy(
+                                    finished = false,
+                                    items = snapshot.items.map {
+                                        it.copy(status = com.dsh.transcoder.core.BatchItemStatus.WAITING, error = null, outputName = null)
+                                    },
+                                )
+                            }
+                            if (requests.isNotEmpty()) {
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    pendingBatch = requests
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    TranscodeService.startBatch(context, requests)
+                                }
+                            }
+                        },
+                        onCancel = { BatchCenter.cancelBatch() },
+                        onBack = { AppModel.screen = Screen.HOME },
+                    )
 
                     Screen.PLAYER -> {
                         val hlsVideo = AppModel.video?.takeIf { it.isHls }
@@ -606,6 +722,17 @@ fun TranscodeApp() {
                             showMessage("正在检测设备，请稍候再试")
                         }
                     }
+                },
+                customTreeUri = outputTreeUri,
+                onPickOutputFolder = { outputFolderPicker.launch(null) },
+                onClearOutputFolder = {
+                    OutputPrefs.setCustomTreeUri(context, "")
+                    outputTreeUri = ""
+                },
+                conflictPolicy = conflictPolicy,
+                onConflictPolicy = { policy ->
+                    OutputPrefs.setConflictPolicy(context, policy)
+                    conflictPolicy = policy
                 },
             )
         }
@@ -751,6 +878,20 @@ private fun DeviceSettingsSection(
                 selected = settings.threadMode == DeviceThreadMode.MANUAL,
                 onClick = { onSettings(settings.copy(threadMode = DeviceThreadMode.MANUAL)) },
             )
+            ChoiceChip(
+                label = "全速",
+                selected = settings.threadMode == DeviceThreadMode.FULL,
+                onClick = { onSettings(settings.copy(threadMode = DeviceThreadMode.FULL)) },
+            )
+        }
+        if (settings.threadMode == DeviceThreadMode.FULL) {
+            Spacer(Modifier.size(6.dp))
+            Text(
+                "全速模式使用全部 ${settings.fullThreads(profile)} 个 CPU 核心，不考虑设备档位与温控；" +
+                    "耗电和发热会明显增加，可能触发系统降频，仅建议插电或不介意发热时使用。",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.error,
+            )
         }
         if (settings.threadMode == DeviceThreadMode.MANUAL) {
             Spacer(Modifier.size(2.dp))
@@ -840,6 +981,11 @@ private fun SettingsSheetContent(
     onDeviceSettings: (DeviceSettings) -> Unit,
     onRefreshDevice: () -> Unit,
     onApplyDevice: () -> Unit,
+    customTreeUri: String,
+    onPickOutputFolder: () -> Unit,
+    onClearOutputFolder: () -> Unit,
+    conflictPolicy: ConflictPolicy,
+    onConflictPolicy: (ConflictPolicy) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     if (LocalUiStyle.current == UiStyle.MOCHI) {
@@ -856,6 +1002,11 @@ private fun SettingsSheetContent(
             onDeviceSettings = onDeviceSettings,
             onRefreshDevice = onRefreshDevice,
             onApplyDevice = onApplyDevice,
+            customTreeUri = customTreeUri,
+            onPickOutputFolder = onPickOutputFolder,
+            onClearOutputFolder = onClearOutputFolder,
+            conflictPolicy = conflictPolicy,
+            onConflictPolicy = onConflictPolicy,
         )
     } else {
         Column(
@@ -884,6 +1035,11 @@ private fun SettingsSheetContent(
                 onDeviceSettings = onDeviceSettings,
                 onRefreshDevice = onRefreshDevice,
                 onApplyDevice = onApplyDevice,
+                customTreeUri = customTreeUri,
+                onPickOutputFolder = onPickOutputFolder,
+                onClearOutputFolder = onClearOutputFolder,
+                conflictPolicy = conflictPolicy,
+                onConflictPolicy = onConflictPolicy,
             )
         }
     }
@@ -903,6 +1059,11 @@ private fun SettingsBody(
     onDeviceSettings: (DeviceSettings) -> Unit,
     onRefreshDevice: () -> Unit,
     onApplyDevice: () -> Unit,
+    customTreeUri: String,
+    onPickOutputFolder: () -> Unit,
+    onClearOutputFolder: () -> Unit,
+    conflictPolicy: ConflictPolicy,
+    onConflictPolicy: (ConflictPolicy) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
@@ -955,6 +1116,18 @@ private fun SettingsBody(
                 color = colors.outlineVariant.copy(alpha = 0.45f),
             )
         }
+        OutputSettingsSection(
+            mochi = mochi,
+            customTreeUri = customTreeUri,
+            onPickOutputFolder = onPickOutputFolder,
+            onClearOutputFolder = onClearOutputFolder,
+            conflictPolicy = conflictPolicy,
+            onConflictPolicy = onConflictPolicy,
+        )
+        HorizontalDivider(
+            Modifier.padding(vertical = 16.dp),
+            color = colors.outlineVariant.copy(alpha = 0.45f),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -1058,33 +1231,37 @@ private fun MochiDeviceSettingsSection(
             MochiListRow(
                 title = "编码线程数",
                 subtitle = "用于 FFmpeg 软件编码；硬件编码由系统调度。",
-                value = when (settings.threadMode) {
-                    DeviceThreadMode.AUTO -> "自动（${profile?.recommendedThreads ?: "—"}）"
-                    DeviceThreadMode.MANUAL -> "$currentThreads 线程"
-                },
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            ) {
-                MochiSegmentedControl(
-                    selectedIndex = if (settings.threadMode == DeviceThreadMode.AUTO) 0 else 1,
-                    onSelect = {
-                        onSettings(
-                            settings.copy(
-                                threadMode = if (it == 0) {
-                                    DeviceThreadMode.AUTO
-                                } else {
-                                    DeviceThreadMode.MANUAL
-                                },
-                            ),
-                        )
+                    value = when (settings.threadMode) {
+                        DeviceThreadMode.AUTO -> "自动（${profile?.recommendedThreads ?: "—"}）"
+                        DeviceThreadMode.MANUAL -> "$currentThreads 线程"
+                        DeviceThreadMode.FULL -> "全速（${settings.fullThreads(profile)} 线程）"
                     },
-                    items = persistentListOf("自动", "手动"),
-                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                ) {
+                    MochiSegmentedControl(
+                        selectedIndex = settings.threadMode.ordinal,
+                        onSelect = {
+                            onSettings(
+                                settings.copy(
+                                    threadMode = DeviceThreadMode.entries[it.coerceIn(0, 2)],
+                                ),
+                            )
+                        },
+                        items = persistentListOf("自动", "手动", "全速"),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (settings.threadMode == DeviceThreadMode.FULL) {
+                    MochiListRow(
+                        title = "全速转码",
+                        subtitle = "使用全部 ${settings.fullThreads(profile)} 个 CPU 核心，不考虑设备档位与温控；" +
+                            "耗电和发热会明显增加，可能触发系统降频，仅建议插电或不介意发热时使用。",
+                    )
+                }
             if (settings.threadMode == DeviceThreadMode.MANUAL) {
                 Row(
                     Modifier
@@ -1303,6 +1480,138 @@ private fun MochiAppearanceSettings(
                     items = persistentListOf("经典", "Mochi"),
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutputSettingsSection(
+    mochi: Boolean,
+    customTreeUri: String,
+    onPickOutputFolder: () -> Unit,
+    onClearOutputFolder: () -> Unit,
+    conflictPolicy: ConflictPolicy,
+    onConflictPolicy: (ConflictPolicy) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val hasCustom = customTreeUri.isNotBlank()
+    if (mochi) {
+        MochiListSection(
+            header = "保存与时间戳",
+            footer = "输出文件会保留源文件的修改时间；自定义目录需授权访问权限。",
+        ) {
+            MochiListRow(
+                title = "自定义保存路径",
+                subtitle = if (hasCustom) "已选择自定义文件夹" else "默认：相册 / Movies / 帧流",
+                value = if (hasCustom) "已设置" else "默认",
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppOutlinedButton(
+                    onClick = onPickOutputFolder,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("选择目录", style = MaterialTheme.typography.labelLarge)
+                }
+                if (hasCustom) {
+                    AppOutlinedButton(
+                        onClick = onClearOutputFolder,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("恢复默认", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            MochiListRow(
+                title = "同名文件处理",
+                subtitle = "覆盖前请确认目标目录，原文件将被替换",
+                value = conflictPolicy.label,
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ConflictPolicy.entries.forEach { policy ->
+                        ChoiceChip(
+                            label = policy.label,
+                            selected = conflictPolicy == policy,
+                            onClick = { onConflictPolicy(policy) },
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("保存与时间戳", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
+            }
+            Spacer(Modifier.size(8.dp))
+            Text(
+                "输出文件会保留源文件的修改时间；自定义目录需授权访问权限。",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.size(12.dp))
+            Text(
+                if (hasCustom) "自定义保存路径（已设置）" else "自定义保存路径（默认：相册 / Movies / 帧流）",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+            )
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppOutlinedButton(
+                    onClick = onPickOutputFolder,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Text("选择目录")
+                }
+                if (hasCustom) {
+                    AppOutlinedButton(
+                        onClick = onClearOutputFolder,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("恢复默认")
+                    }
+                }
+            }
+            Spacer(Modifier.size(14.dp))
+            Text("同名文件处理", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+            Spacer(Modifier.size(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConflictPolicy.entries.forEach { policy ->
+                    ChoiceChip(
+                        label = policy.label,
+                        selected = conflictPolicy == policy,
+                        onClick = { onConflictPolicy(policy) },
+                    )
+                }
             }
         }
     }
