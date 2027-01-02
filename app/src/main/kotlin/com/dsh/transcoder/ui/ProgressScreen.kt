@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -76,6 +77,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,6 +113,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dsh.transcoder.core.Phase
 import com.dsh.transcoder.core.JobKind
+import com.dsh.transcoder.core.BatchCenter
 import com.dsh.transcoder.core.JobRequest
 import com.dsh.transcoder.core.TranscodeState
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
@@ -127,6 +130,7 @@ import kotlin.math.sin
 fun ProgressScreen(
     state: TranscodeState,
     canRetry: Boolean,
+    batchMode: Boolean = false,
     onBack: () -> Unit,
     onCancel: () -> Unit,
     onOpenOutput: () -> Unit,
@@ -137,6 +141,8 @@ fun ProgressScreen(
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
     val phase = state.phase
+    val batch by BatchCenter.state.collectAsState()
+    val showBatch = batchMode && batch.active
     val isHls = state.request?.kind != null &&
         state.request?.kind != JobKind.TRANSCODE
 
@@ -170,7 +176,7 @@ fun ProgressScreen(
                 Text(
                     when (phase) {
                         Phase.SUCCESS, Phase.FAILED -> if (isHls) "转换结果" else "转码结果"
-                        else -> if (isHls) "正在转换" else "正在转码"
+                        else -> if (showBatch) "批量转码" else if (isHls) "正在转换" else "正在转码"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.onSurface,
@@ -209,7 +215,11 @@ fun ProgressScreen(
                 when (p) {
                     Phase.SUCCESS -> SuccessContent(state, onOpenOutput, onAgain)
                     Phase.FAILED -> FailedContent(state, canRetry, onRetry, onBackToConfigure)
-                    else -> RunningContent(state, onCancel)
+                    else -> RunningContent(
+                        state = state,
+                        onCancel = onCancel,
+                        batch = if (showBatch) batch else null,
+                    )
                 }
             }
         }
@@ -276,10 +286,15 @@ private fun RequestTags(request: JobRequest) {
 }
 
 @Composable
-private fun RunningContent(state: TranscodeState, onCancel: () -> Unit) {
+private fun RunningContent(
+    state: TranscodeState,
+    onCancel: () -> Unit,
+    batch: com.dsh.transcoder.core.BatchState? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val isHls = state.request?.kind != null &&
         state.request?.kind != JobKind.TRANSCODE
+    val displayProgress = batch?.displayProgress ?: state.progress
     var showDialog by remember { mutableStateOf(false) }
     Column(
         Modifier
@@ -289,7 +304,44 @@ private fun RunningContent(state: TranscodeState, onCancel: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(14.dp))
-        ProgressRing(progress = state.progress, cancelling = state.cancelling, hls = isHls)
+        ProgressRing(progress = displayProgress, cancelling = state.cancelling, hls = isHls)
+        if (batch != null && batch.total > 0) {
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = colors.surfaceContainerLow,
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "批量进度 · 第 ${(batch.currentIndex + 1).coerceAtLeast(1)}/${batch.total} 个",
+                            style = MaterialTheme.typography.labelLarge.merge(TabularNumbers),
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "${(batch.overallProgress * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.titleSmall.merge(TabularNumbers),
+                            color = colors.primary,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { batch.overallProgress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                        color = colors.primary,
+                        trackColor = colors.surfaceContainerHighest,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "已完成 ${batch.completedCount} · 失败 ${batch.failedCount}",
+                        style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Text(
             state.summary.ifEmpty { state.request?.summaryLine() ?: "正在准备转码" },
@@ -312,7 +364,7 @@ private fun RunningContent(state: TranscodeState, onCancel: () -> Unit) {
             RequestTags(request)
         }
         Spacer(Modifier.height(20.dp))
-        StatsCard(state)
+        StatsCard(state, displayProgress)
         Spacer(Modifier.height(18.dp))
         Surface(
             shape = RoundedCornerShape(50),
@@ -778,7 +830,7 @@ private fun GlowProgressBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StatsCard(state: TranscodeState) {
+private fun StatsCard(state: TranscodeState, progress: Float) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -799,13 +851,13 @@ private fun StatsCard(state: TranscodeState) {
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${(state.progress.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                    "${(progress.coerceIn(0f, 1f) * 100).roundToInt()}%",
                     style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
                     color = colors.primary,
                 )
             }
             Spacer(Modifier.height(8.dp))
-            GlowProgressBar(progress = state.progress)
+            GlowProgressBar(progress = progress)
             Spacer(Modifier.height(16.dp))
             Row(
                 Modifier.fillMaxWidth(),

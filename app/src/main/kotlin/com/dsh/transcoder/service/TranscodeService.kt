@@ -48,7 +48,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -543,7 +542,9 @@ class TranscodeService : Service() {
         var failed = 0
         var canceled = 0
         val touchedIds = mutableSetOf<String>()
-        BatchCenter.state.value = BatchCenter.state.value.copy(running = true, finished = false)
+        BatchCenter.state.value = BatchCenter.state.value.copy(
+            running = true, active = true, finished = false,
+        )
         try {
             for ((index, request) in requests.withIndex()) {
                 if (BatchCenter.batchCancelling) break
@@ -567,13 +568,10 @@ class TranscodeService : Service() {
                     }
                 }
                 fun updateProgress(p: Float) {
-                    val idx = items.indexOfFirst { it.id == itemId }
-                    if (idx >= 0) {
-                        BatchCenter.state.value = BatchCenter.state.value.copy(
-                            currentIndex = index,
-                            progress = p.coerceIn(0f, 1f),
-                        )
-                    }
+                    BatchCenter.state.value = BatchCenter.state.value.copy(
+                        currentIndex = index,
+                        progress = p.coerceIn(0f, 1f),
+                    )
                 }
                 updateItem(com.dsh.transcoder.core.BatchItemStatus.RUNNING)
                 BatchCenter.state.value = BatchCenter.state.value.copy(running = true, currentIndex = index)
@@ -583,19 +581,8 @@ class TranscodeService : Service() {
                     request = req,
                     summary = req.summaryLine(),
                 )
-                val progressObserver = scope.launch {
-                    TranscodeCenter.state.collectLatest { s ->
-                        if (s.phase == Phase.RUNNING) {
-                            updateProgress(s.progress)
-                            notifyBatchProgress(s.progress, s.etaSeconds, req.outputName, s.cancelling)
-                        }
-                    }
-                }
-                try {
-                    runJob(req)
-                } finally {
-                    progressObserver.cancel()
-                }
+                runJob(req)
+                updateProgress(1f)
                 when (TranscodeCenter.state.value.phase) {
                     Phase.SUCCESS -> {
                         success++
@@ -616,7 +603,6 @@ class TranscodeService : Service() {
                         updateItem(com.dsh.transcoder.core.BatchItemStatus.CANCELED)
                     }
                 }
-                TranscodeCenter.reset()
             }
             batchPrefix = ""
         } finally {
@@ -630,11 +616,13 @@ class TranscodeService : Service() {
             }
             BatchCenter.state.value = BatchCenter.state.value.copy(
                 running = false,
+                active = false,
                 items = items.toList(),
                 currentIndex = -1,
                 progress = 0f,
                 finished = true,
             )
+            TranscodeCenter.reset()
             notifyDone(
                 "批量处理完成",
                 -1L,
@@ -824,6 +812,17 @@ class TranscodeService : Service() {
                         elapsedMs = elapsedMs,
                         etaSeconds = eta,
                     )
+                    if (batchMode) {
+                        BatchCenter.state.value = BatchCenter.state.value.copy(
+                            progress = progress,
+                        )
+                        notifyBatchProgress(
+                            batchOverallProgress(progress),
+                            eta,
+                            request.outputName,
+                            cur.cancelling,
+                        )
+                    } else {
                     updateProgressNotification(
                         progress,
                         eta,
@@ -831,10 +830,18 @@ class TranscodeService : Service() {
                         cur.cancelling,
                         hls = request.kind != JobKind.TRANSCODE,
                     )
+                    }
                 }
                 delay(200)
             }
         }
+    }
+
+    /** 总进度 = (已完成数 + 当前项进度) / 总数，直接随原生轮询器更新。 */
+    private fun batchOverallProgress(currentProgress: Float): Float {
+        val s = BatchCenter.state.value
+        return if (s.total == 0) currentProgress
+        else ((s.completedCount + currentProgress.coerceIn(0f, 1f)) / s.total).coerceIn(0f, 1f)
     }
 
     private suspend fun copyInputToTemp(

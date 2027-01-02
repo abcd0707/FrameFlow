@@ -36,6 +36,8 @@ data class BatchItem(
 
 data class BatchState(
     val running: Boolean = false,
+    /** 批量任务是否已启动（用于在 ProgressScreen 中显示批次进度） */
+    val active: Boolean = false,
     val items: List<BatchItem> = emptyList(),
     val currentIndex: Int = -1,
     val progress: Float = 0f,
@@ -48,6 +50,9 @@ data class BatchState(
     }
     val failedCount: Int get() = items.count { it.status == BatchItemStatus.FAILED }
     val overallProgress: Float
+        get() = if (total == 0) 0f else (completedCount + if (running) progress else 0f) / total
+    /** 批量转码时供 ProgressScreen 使用的一步到位的总进度 */
+    val displayProgress: Float
         get() = if (total == 0) 0f else (completedCount + if (running) progress else 0f) / total
 }
 

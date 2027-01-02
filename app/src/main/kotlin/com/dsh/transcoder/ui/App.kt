@@ -282,7 +282,10 @@ fun TranscodeApp() {
             ActivityResultContracts.RequestPermission(),
         ) { _ ->
             pendingJob?.let { launchJob(it) }
-            pendingBatch?.let { TranscodeService.startBatch(context, it) }
+            pendingBatch?.let {
+                TranscodeService.startBatch(context, it)
+                AppModel.screen = Screen.PROGRESS
+            }
             pendingJob = null
             pendingBatch = null
         }
@@ -315,6 +318,7 @@ fun TranscodeApp() {
         }
 
         LaunchedEffect(state.phase) {
+            if (BatchCenter.state.value.active) return@LaunchedEffect
             when (state.phase) {
                 Phase.CANCELED -> {
                     val wasHls = state.request?.kind != null &&
@@ -359,6 +363,10 @@ fun TranscodeApp() {
             AppModel.screen = Screen.HLS_WORKBENCH
         }
         BackHandler(enabled = AppModel.screen == Screen.PROGRESS) {
+            if (BatchCenter.state.value.active) {
+                AppModel.screen = Screen.BATCH
+                return@BackHandler
+            }
             val phase = TranscodeCenter.state.value.phase
             val kind = TranscodeCenter.state.value.request?.kind
             if (phase == Phase.RUNNING) {
@@ -569,6 +577,7 @@ fun TranscodeApp() {
                                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
                                     TranscodeService.startBatch(context, requests)
+                                    AppModel.screen = Screen.PROGRESS
                                 }
                             }
                         },
@@ -591,7 +600,12 @@ fun TranscodeApp() {
                     Screen.PROGRESS -> ProgressScreen(
                         state = state,
                         canRetry = TranscodeCenter.lastRequest != null,
+                        batchMode = true,
                         onBack = {
+                            if (BatchCenter.state.value.active) {
+                                AppModel.screen = Screen.BATCH
+                                return@ProgressScreen
+                            }
                             val phase = TranscodeCenter.state.value.phase
                             val kind = TranscodeCenter.state.value.request?.kind
                             if (phase == Phase.RUNNING) {
@@ -610,7 +624,10 @@ fun TranscodeApp() {
                                 }
                             }
                         },
-                        onCancel = { TranscodeCenter.cancel() },
+                        onCancel = {
+                            if (BatchCenter.state.value.active) BatchCenter.cancelBatch()
+                            else TranscodeCenter.cancel()
+                        },
                         onOpenOutput = {
                             if (state.request?.kind == JobKind.HLS_EXPORT) {
                                 TranscodeCenter.reset()
@@ -632,8 +649,8 @@ fun TranscodeApp() {
                         },
                         onAgain = {
                             TranscodeCenter.reset()
-                            AppModel.clearSelection()
-                            AppModel.screen = Screen.HOME
+                            if (!BatchCenter.state.value.active) AppModel.clearSelection()
+                            AppModel.screen = if (BatchCenter.state.value.finished) Screen.BATCH else Screen.HOME
                         },
                         onRetry = {
                             TranscodeCenter.lastRequest?.let { request -> launchJob(request) }
