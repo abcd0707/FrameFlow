@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,6 +71,7 @@ fun BatchScreen(
     onClearOutputFolder: () -> Unit,
     onConflictPolicy: (ConflictPolicy) -> Unit,
     onOptionsChange: (BatchOptions) -> Unit,
+    onRemoveItem: (String) -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
@@ -214,6 +216,8 @@ fun BatchScreen(
                         index = index + 1,
                         item = item,
                         activeProgress = if (batch.currentIndex == index) batch.progress else 0f,
+                        canRemove = !running,
+                        onRemove = { onRemoveItem(item.id) },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -508,6 +512,8 @@ private fun BatchItemRow(
     index: Int,
     item: BatchItem,
     activeProgress: Float,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val statusText = when (item.status) {
@@ -584,6 +590,22 @@ private fun BatchItemRow(
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(statusText, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), color = statusColor)
+                if (canRemove) {
+                    Spacer(Modifier.width(6.dp))
+                    AppIconButton(
+                        onClick = onRemove,
+                        enabled = canRemove,
+                        modifier = Modifier.size(32.dp),
+                        glass = false,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "移除 ${item.name}",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
             if (item.status == BatchItemStatus.RUNNING) {
                 Spacer(Modifier.height(8.dp))

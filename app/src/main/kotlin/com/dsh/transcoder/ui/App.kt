@@ -139,6 +139,7 @@ fun TranscodeApp() {
         val pageBackdrop = if (useMochiTheme) rememberMochiBackdrop(MaterialTheme.colorScheme.background) else null
         CompositionLocalProvider(LocalMochiBackdrop provides pageBackdrop) {
         val state by TranscodeCenter.state.collectAsState()
+        val batchState by BatchCenter.state.collectAsState()
         val snackbarHostState = remember { SnackbarHostState() }
         val mochiToastState = rememberMochiToastState()
         val scope = rememberCoroutineScope()
@@ -340,6 +341,19 @@ fun TranscodeApp() {
             }
         }
 
+        // 批量任务结束（含取消）后，runBatch 会把 active 置回 false 并重置单任务状态为 IDLE。
+        // 此时 LaunchedEffect(state.phase) 不会触发跳转，必须直接监听批次状态回到批量队列页。
+        LaunchedEffect(batchState.active, batchState.finished) {
+            if (!batchState.active && batchState.finished &&
+                AppModel.screen == Screen.PROGRESS
+            ) {
+                AppModel.screen = Screen.BATCH
+                val summary = "批量处理结束 · 成功 ${batchState.completedCount}" +
+                    if (batchState.failedCount > 0) " · 失败 ${batchState.failedCount}" else ""
+                showMessage(summary)
+            }
+        }
+
         BackHandler(enabled = AppModel.screen == Screen.CONFIGURE) {
             AppModel.screen = if (AppModel.video?.isHls == true) {
                 Screen.HLS_WORKBENCH
@@ -363,7 +377,7 @@ fun TranscodeApp() {
             AppModel.screen = Screen.HLS_WORKBENCH
         }
         BackHandler(enabled = AppModel.screen == Screen.PROGRESS) {
-            if (BatchCenter.state.value.active) {
+            if (BatchCenter.state.value.active || BatchCenter.state.value.finished) {
                 AppModel.screen = Screen.BATCH
                 return@BackHandler
             }
@@ -566,6 +580,13 @@ fun TranscodeApp() {
                         onOptionsChange = { next ->
                             AppModel.rebuildBatchRequests(context, outputTreeUri, conflictPolicy, next)
                         },
+                        onRemoveItem = { id ->
+                            val cur = BatchCenter.state.value
+                            BatchCenter.state.value = cur.copy(
+                                items = cur.items.filterNot { it.id == id },
+                                finished = false,
+                            )
+                        },
                         onStart = {
                             val snapshot = BatchCenter.state.value
                             val requests = snapshot.items.mapNotNull { it.request }
@@ -613,7 +634,7 @@ fun TranscodeApp() {
                         canRetry = TranscodeCenter.lastRequest != null,
                         batchMode = true,
                         onBack = {
-                            if (BatchCenter.state.value.active) {
+                            if (BatchCenter.state.value.active || BatchCenter.state.value.finished) {
                                 AppModel.screen = Screen.BATCH
                                 return@ProgressScreen
                             }
