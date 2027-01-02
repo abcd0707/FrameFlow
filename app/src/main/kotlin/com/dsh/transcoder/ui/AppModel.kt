@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.dsh.transcoder.core.BatchCenter
 import com.dsh.transcoder.core.BatchItem
 import com.dsh.transcoder.core.BatchItemStatus
+import com.dsh.transcoder.core.BatchOptions
 import com.dsh.transcoder.core.BatchState
 import com.dsh.transcoder.core.ConflictPolicy
 import com.dsh.transcoder.core.EncoderSupport
@@ -293,15 +294,101 @@ object AppModel {
         get() = deviceSettings.effectiveThreads(deviceProfile)
 
     /** 批量选择：逐个解析源信息、保留时间戳、按当前设备策略生成 JobRequest。 */
+    /** 按当前批量选项，为一条已探测的视频生成 JobRequest。 */
+    fun buildBatchRequest(
+        info: VideoInfo,
+        modifiedMs: Long,
+        outputTreeUri: String,
+        conflictPolicy: ConflictPolicy,
+        options: BatchOptions,
+        encoders: EncoderSupport,
+    ): JobRequest? {
+        val default = defaultSettings(info, encoders)
+        val profile = deviceProfile
+        var settings = if (deviceSettings.autoAdapt && profile != null) {
+            deviceTunedSettings(info, default, profile, default.container, default.resolution)
+        } else default
+        // 统一编码与封装
+        settings = settings.copy(
+            codec = options.codec,
+            container = options.container,
+            engine = if (options.preferHardware) Engine.HARDWARE else Engine.SOFTWARE,
+            autoBitrate = options.autoBitrate,
+            bitrateBps = if (options.autoBitrate) 0 else options.bitrateBps,
+        )
+        // 硬件不支持时逐条自动降级到软件
+        if (settings.engine == Engine.HARDWARE && !hardwareAvailable(info, settings)) {
+            settings = settings.copy(engine = Engine.SOFTWARE)
+        }
+        if (settings.autoBitrate) {
+            settings = settings.copy(
+                bitrateBps = recommend(
+                    info, encoders, settings.codec, settings.resolution, 1f,
+                    settings.engine, settings.container,
+                ),
+            )
+        } else {
+            settings = settings.copy(
+                bitrateBps = settings.bitrateBps.coerceIn(bitrateBounds(info, settings)),
+            )
+        }
+        val (w, h) = targetDims(info, settings)
+        val container = settings.container
+        val software = settings.engine == Engine.SOFTWARE
+        val choice = if (software) null else hardwareChoiceFor(
+            info, encoders, settings.codec, settings.resolution, container,
+        )
+        if (!software && choice == null) return null
+        val bitrate = settings.bitrateBps.coerceIn(bitrateBounds(info, settings))
+        val outName = VideoProbe.suggestedOutputName(
+            info, settings.codec, settings.resolution.shortSide, container.extension,
+        )
+        val softwareThreads = if (options.fullSpeed) {
+            val cores = profile?.cpuCores ?: Runtime.getRuntime().availableProcessors()
+            cores.coerceAtLeast(1)
+        } else effectiveThreads
+        return JobRequest(
+            inputUri = info.uri,
+            inputName = info.name,
+            inputSizeBytes = info.sizeBytes,
+            durationMs = info.durationMs,
+            sourceMime = info.videoMime,
+            sourceLabel = info.videoLabel,
+            rotation = info.rotation,
+            fps = info.fps,
+            targetMime = settings.codec.mime,
+            targetLabel = settings.codec.shortLabel,
+            containerFormat = container.ffmpegName,
+            containerLabel = container.label,
+            outputMime = container.mimeType,
+            saveLocationLabel = if (outputTreeUri.isNotBlank()) "自定义目录" else container.saveLocationLabel,
+            targetWidth = w,
+            targetHeight = h,
+            bitrate = bitrate,
+            outputName = outName,
+            encoderName = choice?.name ?: "",
+            encoderFps = choice?.fpsHint ?: info.fps.roundToInt().coerceIn(1, 120),
+            softwareEngine = software,
+            threads = if (software) softwareThreads else 0,
+            audioBitrateBps = if (software) options.audioBitrateBps else 0,
+            keepAudio = if (options.keepAudio) settings.keepAudio else false,
+            sourceModifiedMs = modifiedMs,
+            outputTreeUri = outputTreeUri,
+            conflictPolicy = conflictPolicy.name,
+        )
+    }
+
+    /** 批量选择：逐个解析源信息、保留时间戳、按批量参数生成 JobRequest。 */
     suspend fun prepareBatch(
         context: Context,
         uris: List<Uri>,
         outputTreeUri: String,
         conflictPolicy: ConflictPolicy,
+        options: BatchOptions,
     ) {
         initializeDevice(context)
+        val encoders = VideoProbe.queryEncoders()
         val items = mutableListOf<BatchItem>()
-        val requests = mutableListOf<JobRequest>()
         for (uri in uris) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
@@ -311,52 +398,8 @@ object AppModel {
             }
             val info = runCatching { VideoProbe.probe(context, uri) }.getOrNull() ?: continue
             val modifiedMs = querySourceModifiedMs(context, uri)
-            val default = defaultSettings(info, VideoProbe.queryEncoders())
-            val profile = deviceProfile
-            val settings = if (deviceSettings.autoAdapt && profile != null) {
-                deviceTunedSettings(info, default, profile, default.container, default.resolution)
-            } else default
-            val (w, h) = targetDims(info, settings)
-            val container = settings.container
-            val software = settings.engine == Engine.SOFTWARE
-            val choice = if (software) null else hardwareChoiceFor(info, settings.encoders, settings.codec, settings.resolution, container)
-            if (!software && choice == null) continue
-            val bitrate = settings.bitrateBps.coerceIn(bitrateBounds(info, settings))
-            val outName = VideoProbe.suggestedOutputName(
-                info,
-                settings.codec,
-                settings.resolution.shortSide,
-                container.extension,
-            )
-            val request = JobRequest(
-                inputUri = info.uri,
-                inputName = info.name,
-                inputSizeBytes = info.sizeBytes,
-                durationMs = info.durationMs,
-                sourceMime = info.videoMime,
-                sourceLabel = info.videoLabel,
-                rotation = info.rotation,
-                fps = info.fps,
-                targetMime = settings.codec.mime,
-                targetLabel = settings.codec.shortLabel,
-                containerFormat = container.ffmpegName,
-                containerLabel = container.label,
-                outputMime = container.mimeType,
-                saveLocationLabel = if (outputTreeUri.isNotBlank()) "自定义目录" else container.saveLocationLabel,
-                targetWidth = w,
-                targetHeight = h,
-                bitrate = bitrate,
-                keepAudio = settings.keepAudio,
-                outputName = outName,
-                encoderName = choice?.name ?: "",
-                encoderFps = choice?.fpsHint ?: info.fps.roundToInt().coerceIn(1, 120),
-                softwareEngine = software,
-                threads = if (software) effectiveThreads else 0,
-                audioBitrateBps = settings.audioBitrateBps,
-                sourceModifiedMs = modifiedMs,
-                outputTreeUri = outputTreeUri,
-                conflictPolicy = conflictPolicy.name,
-            )
+            val request = buildBatchRequest(info, modifiedMs, outputTreeUri, conflictPolicy, options, encoders)
+                ?: continue
             items.add(
                 BatchItem(
                     id = "${System.nanoTime()}-${items.size}",
@@ -364,17 +407,40 @@ object AppModel {
                     name = info.name,
                     sizeBytes = info.sizeBytes,
                     modifiedMs = modifiedMs,
+                    info = info,
                     status = BatchItemStatus.WAITING,
                     request = request,
                 ),
             )
-            requests.add(request)
         }
         BatchCenter.state.value = BatchState(
             running = false,
             items = items,
             currentIndex = -1,
             progress = 0f,
+            finished = false,
+            options = options,
+        )
+    }
+
+    /** 批量参数变化时，基于已探测的源信息重新生成所有待处理任务。 */
+    fun rebuildBatchRequests(
+        context: Context,
+        outputTreeUri: String,
+        conflictPolicy: ConflictPolicy,
+        options: BatchOptions,
+    ) {
+        val encoders = VideoProbe.queryEncoders()
+        val items = BatchCenter.state.value.items.mapNotNull { item ->
+            val info = item.info ?: return@mapNotNull null
+            val request = buildBatchRequest(
+                info, item.modifiedMs, outputTreeUri, conflictPolicy, options, encoders,
+            ) ?: return@mapNotNull null
+            item.copy(request = request)
+        }
+        BatchCenter.state.value = BatchCenter.state.value.copy(
+            items = items,
+            options = options,
             finished = false,
         )
     }

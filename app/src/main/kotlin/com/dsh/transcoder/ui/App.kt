@@ -261,21 +261,12 @@ fun TranscodeApp() {
         ) { uris ->
             if (uris.isNotEmpty()) {
                 scope.launch {
-                    val existing = BatchCenter.state.value.items.mapNotNull { it.request }
-                    AppModel.prepareBatch(context, uris, outputTreeUri, conflictPolicy)
+                    val existing = BatchCenter.state.value.items
+                    val options = BatchCenter.state.value.options
+                    AppModel.prepareBatch(context, uris, outputTreeUri, conflictPolicy, options)
                     if (existing.isNotEmpty() && !BatchCenter.state.value.finished) {
-                        val merged = existing + BatchCenter.state.value.items.mapNotNull { it.request }
-                        val mergedItems = existing.mapIndexed { i, r ->
-                            com.dsh.transcoder.core.BatchItem(
-                                id = "prev-$i",
-                                uri = r.inputUri,
-                                name = r.inputName,
-                                sizeBytes = r.inputSizeBytes,
-                                modifiedMs = r.sourceModifiedMs,
-                                status = BatchItemStatus.WAITING,
-                                request = r,
-                            )
-                        } + BatchCenter.state.value.items
+                        val mergedItems = existing + BatchCenter.state.value.items
+                        val merged = mergedItems.mapNotNull { it.request }
                         BatchCenter.state.value = BatchCenter.state.value.copy(
                             items = mergedItems,
                             finished = false,
@@ -552,6 +543,9 @@ fun TranscodeApp() {
                         onConflictPolicy = { policy ->
                             OutputPrefs.setConflictPolicy(context, policy)
                             conflictPolicy = policy
+                        },
+                        onOptionsChange = { next ->
+                            AppModel.rebuildBatchRequests(context, outputTreeUri, conflictPolicy, next)
                         },
                         onStart = {
                             val snapshot = BatchCenter.state.value

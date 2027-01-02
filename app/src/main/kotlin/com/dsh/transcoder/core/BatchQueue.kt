@@ -5,6 +5,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 enum class BatchItemStatus { WAITING, RUNNING, SUCCESS, FAILED, CANCELED, SKIPPED }
 
+/** 批量压缩的统一参数：编码、码率、引擎、全速开关。 */
+data class BatchOptions(
+    val codec: TargetCodec = TargetCodec.H264,
+    val container: ContainerFormat = ContainerFormat.MP4,
+    val bitrateBps: Int = 0,
+    val autoBitrate: Boolean = true,
+    val preferHardware: Boolean = true,
+    val fullSpeed: Boolean = false,
+    /** 是否保留音频；false 表示输出无声视频 */
+    val keepAudio: Boolean = true,
+    /** 音频目标码率（bps）；0 表示默认 128 kbps，仅软件转码生效 */
+    val audioBitrateBps: Int = 0,
+)
+
 data class BatchItem(
     val id: String,
     val uri: Uri,
@@ -12,6 +26,8 @@ data class BatchItem(
     val sizeBytes: Long,
     /** 预先查询到的最后修改时间（ms），用于保留时间戳 */
     val modifiedMs: Long = 0L,
+    /** 探测到的源视频信息，用于切换批量参数时重新生成任务 */
+    val info: VideoInfo? = null,
     val status: BatchItemStatus = BatchItemStatus.WAITING,
     val error: String? = null,
     val outputName: String? = null,
@@ -24,6 +40,7 @@ data class BatchState(
     val currentIndex: Int = -1,
     val progress: Float = 0f,
     val finished: Boolean = false,
+    val options: BatchOptions = BatchOptions(),
 ) {
     val total: Int get() = items.size
     val completedCount: Int get() = items.count {
