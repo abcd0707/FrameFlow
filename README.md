@@ -3,7 +3,8 @@
 帧流（FrameFlow）是一款在 Android 设备本地完成视频转码与 HLS 处理的工具。界面使用 Jetpack Compose 构建，转码核心使用 Rust 编写，并通过 JNI 调用 FFmpeg、x265 与 Android MediaCodec。
 
 官网：[https://abcd0707.github.io/FrameFlow/](https://abcd0707.github.io/FrameFlow/)  
-下载：[GitHub Releases](https://github.com/abcd0707/FrameFlow/releases) · [蓝奏浏览器分享](https://wwr.lanzoui.com/b0188yf15e)（提取码 `368r`）  
+下载：[GitHub Releases](https://github.com/abcd0707/FrameFlow/releases)
+
 许可证：[MIT License](LICENSE)
 
 资料：[隐私政策](https://abcd0707.github.io/FrameFlow/privacy.html) · [用户协议](https://abcd0707.github.io/FrameFlow/terms.html) · [开源许可](https://abcd0707.github.io/FrameFlow/licenses.html)

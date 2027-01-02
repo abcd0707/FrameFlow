@@ -291,49 +291,6 @@
     });
   }
 
-  /* ── 复制提取码 ── */
-  var toast = document.getElementById('toast');
-  var toastTimer = null;
-  function showToast(message) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
-  }
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
-    }
-    return Promise.resolve(fallbackCopy(text));
-  }
-  function fallbackCopy(text) {
-    try {
-      var ta = document.createElement('textarea');
-      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.left = '-9999px';
-      document.body.appendChild(ta); ta.focus(); ta.select();
-      var ok = document.execCommand('copy'); ta.remove(); return ok;
-    } catch (e) { return false; }
-  }
-  var copyBtn = document.getElementById('copy-code');
-  if (copyBtn) {
-    var copyLabel = copyBtn.querySelector('span');
-    copyBtn.addEventListener('click', function () {
-      var code = copyBtn.dataset.copy || '368r';
-      copyText(code).then(function (ok) {
-        copyBtn.classList.add('copied');
-        if (copyLabel) copyLabel.textContent = '已复制';
-        copyBtn.setAttribute('aria-label', '已复制蓝奏提取码 ' + code);
-        showToast(ok ? '提取码 368r 已复制' : '提取码：368r');
-        setTimeout(function () {
-          copyBtn.classList.remove('copied');
-          if (copyLabel) copyLabel.textContent = '复制提取码';
-          copyBtn.setAttribute('aria-label', '复制蓝奏提取码 368r');
-        }, 2000);
-      });
-    });
-  }
-
   /* ── 宣传片 ── */
   var video = document.getElementById('promo-video');
   var videoWrap = document.getElementById('video-wrap');
